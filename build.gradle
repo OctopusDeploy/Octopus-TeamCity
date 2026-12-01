@@ -6,7 +6,7 @@ plugins {
   id 'com.github.ben-manes.versions' version '0.36.0'
   id 'com.github.hierynomus.license' version '0.16.1'
   id 'io.spring.dependency-management' version '1.0.11.RELEASE'
-  id 'net.ltgt.errorprone' version '2.0.0'
+  id 'net.ltgt.errorprone' version '4.4.0'
   id 'maven-publish'
   id 'java'
   id 'distribution'
@@ -57,18 +57,21 @@ allprojects {
     from javadoc.destinationDir
   }
 
-  sourceCompatibility = 8
-  targetCompatibility = 8
+  java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+  }
 
   repositories {
     mavenCentral()
-    maven { url "https://download.jetbrains.com/teamcity-repository" }
-    maven { url "https://packages.octopushq.com/artifactory/maven" }
+    maven { url = "https://download.jetbrains.com/teamcity-repository" }
+    maven { url = "https://packages.octopushq.com/artifactory/maven" }
   }
 
   dependencies {
     errorprone "com.google.errorprone:error_prone_core"
     errorproneJavac("com.google.errorprone:javac:9+181-r4173-1")
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
   }
 
 

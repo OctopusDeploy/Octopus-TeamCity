@@ -57,7 +57,7 @@ task downloadOctopusCli {
 
   doLast {
     def outputRoot = octopusCliResourcesDir.get().asFile
-    project.delete(outputRoot)
+    outputRoot.deleteDir()
     octopusCliArchives.each { osFolder, archive ->
       def target = new File(outputRoot, "resources/cli/${osFolder}/${archive.name}")
       target.parentFile.mkdirs()
