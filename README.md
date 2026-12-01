@@ -47,17 +47,14 @@ The TeamCity Plugin uses Github actions for all CI/CD/Release operations.
 
 ## Updating the version of Octopus CLI we embed
 
-#### Note that [OctopusCLI](https://github.com/OctopusDeploy/OctopusCLI/releases) has been deprecated in favour of the newer [CLI](https://github.com/OctopusDeploy/cli/tags) which is written in Go. Due to compatibility issues with the new CLI, this plugin should continue to use [OctopusCLI](https://github.com/OctopusDeploy/OctopusCLI/releases).
+The plugin bundles the [Octopus CLI](https://github.com/OctopusDeploy/cli/releases), which is
+downloaded at build time rather than kept in git. To change the version:
 
-If the Octopus CLI has changed such that we need to update the version we embed with the plugin the
-steps are as follows:
+- Set `octopusCliVersion` in `gradle.properties` to the new release.
+- Replace each `octopusCliSha256*` hash in `gradle.properties` with the matching line from that
+  release's `SHA256SUMS` file.
 
-- Locate the latest release of the CLI on the [OctopusCLI repo](https://github.com/OctopusDeploy/OctopusCLI/releases)
-- Download the `OctopusTools.[version].win-x64.zip` package and extract the `octo.exe` from it
-- Also download the `OctopusTools.[version].portable.zip` file
-  ![Packages](packages.png)
-- Rename the latter to `OctopusTools.portable.zip` and then copy them into
-  the `\octopus-agent\src\main\resources\resources\3\0` folder, over the existing files
+The build fails if a downloaded archive does not match its hash.
 
 ## Using Docker
 
@@ -109,17 +106,34 @@ An Octopus connection can supply credentials three ways, chosen by the **API key
 - **Enter an API key** (default) — a stored secret API key, as before.
 - **Reference a parameter** — a single parameter reference such as `%octopus.apikey%`. Keep the
   secret in that TeamCity parameter; the connection just points at it.
-- **Use an OIDC token** — It the Octopus [TeamCity OIDC plugin](https://github.com/OctopusDeploy/teamcity-oidc-plugin) 
+- **Use an OIDC token** — If the Octopus [TeamCity OIDC plugin](https://github.com/OctopusDeploy/teamcity-oidc-plugin) 
   is installed, you can reference an *OIDC Identity Token* connector. The connector's audience is the 
   Octopus service account id; the token is taken from the connector's token variable (default `%jwt.token%`). 
   This option appears only when an OIDC connector exists in the project.
 
-Note: Choosing OIDC switches the step to the new Octopus CLI — the legacy `octo` CLI does not support
-OIDC. The OIDC token is short-lived (the JWT lifetime defaults to ~10 minutes): the CLI logs in once
+Note: The OIDC token is short-lived (the JWT lifetime defaults to ~10 minutes). The CLI logs in once
 and reuses the session, so a single long-running deploy-with-wait that outlives the token may fail
-when it expires. OIDC is not available for the **Promote release** step, as the new Octopus CLI does not
-currently support promote-from; use an API key or parameter source there, or promote via a Deploy
-release step.
+when it expires.
+
+## Choosing a space
+
+The **Space** field on a connection and on each step suggests the spaces on the connection's Octopus
+server. Choosing a suggestion stores the space's id as well as its name, and the id keeps working
+after the space is renamed in Octopus. Anything else typed, including a parameter reference, is
+stored as the name.
+
+Suggestions come from a saved connection. A step that enters its own URL and API key, or a
+connection with unsaved changes, gets none; type the space name instead.
+
+Listing spaces for a connection that uses an OIDC token needs:
+
+- [TeamCity OIDC plugin](https://github.com/OctopusDeploy/teamcity-oidc-plugin) **0.0.1732 or later**,
+  which can issue tokens outside a build.
+- The **connection** subject dimension enabled on the *OIDC Identity Token* connection. Its tokens
+  then have a subject starting `connection_project:<project internal id>:connection:<connection id>:`.
+  Give the Octopus service account an OIDC identity with the subject
+  `connection_project:<project internal id>:connection:<connection id>:*`, which matches both the
+  space lookup and the builds that use the connection.
 
 ## Branch override
 

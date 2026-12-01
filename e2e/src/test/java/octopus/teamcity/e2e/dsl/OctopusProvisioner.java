@@ -1,6 +1,7 @@
 package octopus.teamcity.e2e.dsl;
 
 import com.octopus.sdk.api.EnvironmentApi;
+import com.octopus.sdk.api.LifecycleApi;
 import com.octopus.sdk.api.ProjectApi;
 import com.octopus.sdk.api.ProjectGroupApi;
 import com.octopus.sdk.domain.Project;
@@ -13,6 +14,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -25,9 +27,23 @@ import com.google.gson.JsonParser;
  * cannot author a deployment process, so the (single, run-on-server) script step is added via the
  * Octopus REST API directly.
  */
-public final class OctopusProvisioning {
+public final class OctopusProvisioner {
 
-  private OctopusProvisioning() {}
+  private final OctopusClient client;
+  private final SpaceHome spaceHome;
+  private final String octopusBaseUrl;
+  private final String apiKey;
+
+  public OctopusProvisioner(
+      final OctopusClient client,
+      final SpaceHome spaceHome,
+      final String octopusBaseUrl,
+      final String apiKey) {
+    this.client = client;
+    this.spaceHome = spaceHome;
+    this.octopusBaseUrl = octopusBaseUrl;
+    this.apiKey = apiKey;
+  }
 
   /**
    * Creates an Octopus project with a dedicated lifecycle and a single inline-script step that runs
@@ -42,14 +58,8 @@ public final class OctopusProvisioning {
    * (as the deployment process below also is). Pass an empty list for a project whose releases are
    * only created, never deployed.
    */
-  public static void createProjectWithServerScriptStep(
-      final OctopusClient client,
-      final SpaceHome spaceHome,
-      final String octopusBaseUrl,
-      final String apiKey,
-      final String projectName,
-      final List<String> deployableEnvironmentIds)
-      throws Exception {
+  public String createProjectWithServerScriptStep(
+      final String projectName, final List<String> deployableEnvironmentIds) throws Exception {
     final String lifecycleId =
         createLifecycleWithPhases(
             octopusBaseUrl,
@@ -68,35 +78,47 @@ public final class OctopusProvisioning {
     if (deploymentProcessId == null) {
       deploymentProcessId = "deploymentprocess-" + created.getProperties().getId();
     }
+
     addInlineScriptStep(
         octopusBaseUrl, apiKey, spaceHome.getDeploymentProcessesLink() + "/" + deploymentProcessId);
+
+    return created.getProperties().getId();
+  }
+
+  /**
+   * Deletes a project and its dedicated lifecycle, so tests don't leave either behind on the shared
+   * Octopus. The lifecycle can only be deleted once no project uses it.
+   */
+  public void deleteProject(final String projectId) throws Exception {
+    final ProjectApi projects = ProjectApi.create(client, spaceHome);
+    final String lifecycleId =
+        projects
+            .getById(projectId)
+            .orElseThrow(() -> new IllegalStateException("No project with id " + projectId))
+            .getProperties()
+            .getLifecycleId();
+    projects.delete(projectId);
+    LifecycleApi.create(client, spaceHome).delete(lifecycleId);
   }
 
   /**
    * The same, for a project tests are willing to share. The Octopus in the stack runs unlicensed,
    * which caps how many projects may exist at once, so tests that only need somewhere to make a
    * release should share one rather than each spending a slot; whichever test runs first creates
-   * it.
+   * it. Returns the project's id, whether it already existed or was just created.
    */
-  public static void ensureProjectWithServerScriptStep(
-      final OctopusClient client,
-      final SpaceHome spaceHome,
-      final String octopusBaseUrl,
-      final String apiKey,
-      final String projectName,
-      final List<String> deployableEnvironmentIds)
-      throws Exception {
-    if (ProjectApi.create(client, spaceHome).getByName(projectName).isPresent()) {
-      return;
+  public String ensureProjectWithServerScriptStep(
+      final String projectName, final List<String> deployableEnvironmentIds) throws Exception {
+    final Optional<Project> existing = ProjectApi.create(client, spaceHome).getByName(projectName);
+    if (existing.isPresent()) {
+      return existing.get().getProperties().getId();
     }
 
-    createProjectWithServerScriptStep(
-        client, spaceHome, octopusBaseUrl, apiKey, projectName, deployableEnvironmentIds);
+    return createProjectWithServerScriptStep(projectName, deployableEnvironmentIds);
   }
 
   /** Creates an environment; returns its id (e.g. {@code Environments-1}). */
-  public static String createEnvironment(
-      final OctopusClient client, final SpaceHome spaceHome, final String name) throws Exception {
+  public String createEnvironment(final String name) throws Exception {
     return EnvironmentApi.create(client, spaceHome)
         .create(new EnvironmentResource(name))
         .getProperties()
@@ -142,14 +164,8 @@ public final class OctopusProvisioning {
    * Adds a runbook with the same single run-on-server script step to an existing project, and
    * publishes a snapshot so it can be run without naming one. Returns the runbook's id.
    */
-  public static String createRunbookWithServerScriptStep(
-      final OctopusClient client,
-      final SpaceHome spaceHome,
-      final String octopusBaseUrl,
-      final String apiKey,
-      final String projectName,
-      final String runbookName)
-      throws Exception {
+  public String createRunbookWithServerScriptStep(
+      final String projectName, final String runbookName) throws Exception {
     final String projectId =
         ProjectApi.create(client, spaceHome)
             .getByName(projectName)
@@ -209,12 +225,7 @@ public final class OctopusProvisioning {
   }
 
   /** True if the runbook has been run at least once. */
-  public static boolean hasRunbookRun(
-      final SpaceHome spaceHome,
-      final String octopusBaseUrl,
-      final String apiKey,
-      final String runbookId)
-      throws Exception {
+  public boolean hasRunbookRun(final String runbookId) throws Exception {
     final JsonObject runs =
         readJson(
             octopusRequest(

@@ -11,10 +11,11 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 
-import octopus.teamcity.e2e.dsl.OctopusProvisioning;
+import octopus.teamcity.e2e.dsl.OctopusProvisioner;
 import octopus.teamcity.e2e.dsl.OctopusTeamCityStack;
 import octopus.teamcity.e2e.dsl.SharedStack;
 import octopus.teamcity.e2e.dsl.TeamCityRest;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -31,22 +32,25 @@ class OctopusPromoteReleaseE2ETest {
   private static final String DEV = "PromoteReleaseIT-Development";
   private static final String PROD = "PromoteReleaseIT-Production";
 
+  private OctopusProvisioner octopusProvisioner;
+  private String projectId;
+
   @Test
   void promoteReleaseStepUsingConnectionPromotesToTheNextEnvironment() throws Exception {
     try (final OctopusTeamCityStack stack = SharedStack.full()) {
       final OctopusClient client = stack.octopusClient();
       final SpaceHome spaceHome = stack.spaceHome(client);
 
-      final String devEnvironmentId = OctopusProvisioning.createEnvironment(client, spaceHome, DEV);
-      final String prodEnvironmentId =
-          OctopusProvisioning.createEnvironment(client, spaceHome, PROD);
-      OctopusProvisioning.createProjectWithServerScriptStep(
-          client,
-          spaceHome,
-          stack.octopusUrlForHost(),
-          stack.octopusApiKey(),
-          OCTOPUS_PROJECT,
-          Arrays.asList(devEnvironmentId, prodEnvironmentId));
+      octopusProvisioner =
+          new OctopusProvisioner(
+              client, spaceHome, stack.octopusUrlForHost(), stack.octopusApiKey());
+
+      final String devEnvironmentId = octopusProvisioner.createEnvironment(DEV);
+      final String prodEnvironmentId = octopusProvisioner.createEnvironment(PROD);
+
+      projectId =
+          octopusProvisioner.createProjectWithServerScriptStep(
+              OCTOPUS_PROJECT, Arrays.asList(devEnvironmentId, prodEnvironmentId));
 
       // Provision TeamCity: project, connection, build type with create -> deploy(Dev) ->
       // promote(Dev -> Prod) steps.
@@ -54,7 +58,11 @@ class OctopusPromoteReleaseE2ETest {
       tc.createProject("PromIT", "Promote IT");
       final String connectionId =
           tc.createOctopusConnection(
-              "PromIT", "IT Octopus", stack.octopusUrlForContainers(), stack.octopusApiKey(), "");
+              "PromIT",
+              "IT Octopus",
+              stack.octopusUrlForContainers(),
+              stack.octopusApiKey(),
+              OctopusTeamCityStack.DEFAULT_SPACE_NAME);
       tc.createBuildType("PromIT_Promote", "Create, deploy and promote", "PromIT");
       tc.addCreateReleaseStepUsingConnection(
           "PromIT_Promote", connectionId, OCTOPUS_PROJECT, RELEASE_VERSION);
@@ -77,7 +85,17 @@ class OctopusPromoteReleaseE2ETest {
           .withFailMessage("No deployment to environment %s found", PROD)
           .anyMatch(d -> prodEnvironmentId.equals(d.getProperties().getEnvironmentId()));
 
+      assertThat(log)
+          .withFailMessage("Promotion did not run as octopus release promote. Log:\n%s", log)
+          .contains("Running command:   octopus release promote");
       assertThat(log).doesNotContain(stack.octopusApiKey());
+    }
+  }
+
+  @AfterEach
+  void deleteOctopusProject() throws Exception {
+    if (projectId != null) {
+      octopusProvisioner.deleteProject(projectId);
     }
   }
 }

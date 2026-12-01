@@ -1,5 +1,40 @@
 # Changelog
 
+## [6.8.1](https://github.com/OctopusDeploy/Octopus-TeamCity/compare/v6.8.0...v6.8.1) (2026-10-27)
+
+
+### Bug Fixes
+
+* bump the bundled Go CLI to 2.31.1 ([#292](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/292)) ([d75468e](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/d75468e459301cf29f0538ff9bb9e4669c3e5074))
+* bundle the Go CLI for amd64 and arm64 on every OS ([#283](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/283)) ([c794df4](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/c794df4db9cc23bf0b987038851cc48cf73afd35))
+* fail a Go CLI deploy step whose release number is latest or empty ([#285](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/285)) ([3afe988](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/3afe98816914971a510910bd2bbb6c0fef98274b))
+* fail build information steps cleanly when gathering data fails ([#278](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/278)) ([95fae04](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/95fae0497de1243e279195eb762cdf5d3a752a7b))
+* honour a false cancel-on-timeout ([#277](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/277)) ([d3e3f7b](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/d3e3f7b35412c9b7ac1c6061ea4091f2d5e599a7))
+* mask the API key and OIDC token in the logged login command ([#281](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/281)) ([4e4c0fc](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/4e4c0fc1d6b8ba0d2579e39253d0284fe5e72f62))
+* pass the wait timeout to the Go CLI in seconds ([#284](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/284)) ([0dc0932](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/0dc0932c5a673b6e84e15f483a78b56aea538091))
+* stop a step's CLI commands after any non-zero exit ([#279](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/279)) ([a59380a](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/a59380a35637a5bffeb4e23c256f7eecc402c03d))
+
+## [6.8.0](https://github.com/OctopusDeploy/Octopus-TeamCity/compare/v6.7.2...v6.8.0) (2026-10-19)
+
+
+### Features
+
+* exchange an OIDC ID token for an Octopus access token ([#268](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/268)) ([ba53b8d](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/ba53b8d19aff49df64e7168927d907f7fd72811b))
+* link to the release a Create release step makes ([#245](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/245)) ([4c7dac4](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/4c7dac41e7600aa24b58d7970b1ce00b971a8212))
+* list an Octopus server's spaces for a connection with a stored API key ([#262](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/262)) ([b48078e](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/b48078e890f62d00be9679d0aa0982b4b0b95213))
+* list spaces for a connection that authenticates with OIDC ([#265](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/265)) ([0632c0a](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/0632c0a40093337e170aa6a248aef2e2e32e7119))
+* list spaces for a connection whose API key is held in a parameter ([#264](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/264)) ([a8a2390](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/a8a23902b8d91e8aa348691e8db0f008067f68cf))
+* show the release a build created on the build page ([#246](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/246)) ([731511d](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/731511d5ecc8cb75f0b13e2a3a6e6d8b4cb27b4d))
+* store a space id and prefer it over the space name ([#261](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/261)) ([b0760b2](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/b0760b281494890454e0c6cedfceca77191ee32d))
+* suggest a connection's spaces in the space field and store the chosen id ([#263](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/263)) ([b60d353](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/b60d353a6383450e2e80f0d5d9678e7a21a5109b))
+* Support promote release in new CLI ([#270](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/270)) ([6c333e4](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/6c333e4efc5233112b8ee4818ba75377b2617639))
+
+
+### Bug Fixes
+
+* log every failure to list an Octopus server's spaces ([#266](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/266)) ([fe7fb3b](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/fe7fb3b8b31d2e4c16a18eb799ec058bd29ca039))
+* stop suggesting spaces once a connection's settings are edited ([#271](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/271)) ([b853ffc](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/b853ffc0514f45f9e8bb385cc95884d3978111ab))
+
 ## [6.7.2](https://github.com/OctopusDeploy/Octopus-TeamCity/compare/v6.7.1...v6.7.2) (2026-08-31)
 
 

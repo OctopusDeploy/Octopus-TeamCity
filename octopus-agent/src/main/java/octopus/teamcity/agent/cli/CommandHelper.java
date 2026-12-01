@@ -58,6 +58,8 @@ public class CommandHelper {
           "--exclude-deployment-target",
           "--deployment-freeze-name",
           "--deployment-freeze-override-reason");
+  static final Set<String> promoteReleaseAdditionalArgumentsToBeIgnored =
+      commandArgumentSet("--from", "--to", "--tenant", "--tenant-tag");
   static final Set<String> runbookRunAdditionalArgumentsToBeIgnored =
       commandArgumentSet(
           "-n", "--name", "-e", "--environment", "--tenant", "--tenant-tag", "--snapshot");
@@ -81,7 +83,7 @@ public class CommandHelper {
       Map<String, String> params, String autoCreatedReleaseNumber) {
     final OctopusConstants constants = OctopusConstants.Instance;
     final ArrayList<String> commands = new ArrayList<>();
-    final String spaceName = SpaceSelection.resolveOrDefault(params);
+    final String spaceName = SpaceSelection.resolve(params);
     final String commandLineArguments = params.get(constants.getCommandLineArgumentsKey());
     final String releaseNumber = params.get(constants.getReleaseNumberKey());
     final String deployTo = params.get(constants.getDeployToKey());
@@ -132,10 +134,61 @@ public class CommandHelper {
     return commands.toArray(new String[0]);
   }
 
+  public static String[] promoteRelease(Map<String, String> params) {
+    final OctopusConstants constants = OctopusConstants.Instance;
+    final ArrayList<String> commands = new ArrayList<>();
+    final String spaceName = SpaceSelection.resolve(params);
+    final String commandLineArguments = params.get(constants.getCommandLineArgumentsKey());
+    final String projectName = params.get(constants.getProjectNameKey());
+    final String promoteFrom = params.get(constants.getPromoteFromKey());
+    final String deployTo = params.get(constants.getDeployToKey());
+    final String tenants = params.get(constants.getTenantsKey());
+    final String tenantTags = params.get(constants.getTenantTagsKey());
+
+    commands.add("release");
+    commands.add("promote");
+    commands.add("--space");
+    commands.add(spaceName);
+
+    commands.add("--project");
+    commands.add(projectName);
+
+    commands.add("--from");
+    commands.add(promoteFrom);
+
+    for (String env : splitCommaSeparatedValues(deployTo)) {
+      commands.add("--to");
+      commands.add(env);
+    }
+
+    for (String tenant : splitCommaSeparatedValues(tenants)) {
+      commands.add("--tenant");
+      commands.add(tenant);
+    }
+
+    for (String tenantTag : splitCommaSeparatedValues(tenantTags)) {
+      commands.add("--tenant-tag");
+      commands.add(tenantTag);
+    }
+
+    commands.add("--output-format");
+    commands.add("json");
+
+    if (StringUtils.isNotBlank(commandLineArguments)) {
+      List<String> commandArgs = splitSpaceSeparatedValues(commandLineArguments);
+      List<String> updatedCommandArgs =
+          sanitizeCommandArgs(commandArgs, promoteReleaseAdditionalArgumentsToBeIgnored);
+      commands.addAll(updatedCommandArgs);
+    }
+
+    commands.add("--no-prompt");
+    return commands.toArray(new String[0]);
+  }
+
   public static String[] runbookRun(Map<String, String> params) {
     final OctopusConstants constants = OctopusConstants.Instance;
     final ArrayList<String> commands = new ArrayList<>();
-    final String spaceName = SpaceSelection.resolveOrDefault(params);
+    final String spaceName = SpaceSelection.resolve(params);
     final String commandLineArguments = params.get(constants.getCommandLineArgumentsKey());
     final String projectName = params.get(constants.getProjectNameKey());
     final String runbookName = params.get(constants.getRunbookNameKey());
@@ -205,10 +258,10 @@ public class CommandHelper {
           commands.add("--service-account-id");
           commands.add(params.get(constants.getOidcServiceAccountIdKey()));
           commands.add("--id-token");
-          commands.add(params.get(constants.getOidcIdTokenKey()));
+          commands.add(masked ? "SECRET" : params.get(constants.getOidcIdTokenKey()));
         } else {
           commands.add("--api-key");
-          commands.add(params.get(constants.getApiKey()));
+          commands.add(masked ? "SECRET" : params.get(constants.getApiKey()));
         }
 
         commands.add("--no-prompt");
@@ -222,7 +275,7 @@ public class CommandHelper {
    * step creates is built from.
    */
   public static String[] spaceView(Map<String, String> params) {
-    final String spaceName = SpaceSelection.resolveOrDefault(params);
+    final String spaceName = SpaceSelection.resolve(params);
 
     return new String[] {"space", "view", spaceName, "--output-format", "json", "--no-prompt"};
   }
@@ -231,7 +284,7 @@ public class CommandHelper {
   public static String[] createRelease(Map<String, String> parameters) {
     final OctopusConstants constants = OctopusConstants.Instance;
     final ArrayList<String> commands = new ArrayList<>();
-    final String spaceName = SpaceSelection.resolveOrDefault(parameters);
+    final String spaceName = SpaceSelection.resolve(parameters);
     final String commandLineArguments = parameters.get(constants.getCommandLineArgumentsKey());
     final String releaseNumber = parameters.get(constants.getReleaseNumberKey());
     final String channelName = parameters.get(constants.getChannelNameKey());
@@ -333,7 +386,7 @@ public class CommandHelper {
       @Override
       protected String[] buildCommand(boolean masked) {
         final ArrayList<String> commands = new ArrayList<String>();
-        final String spaceName = SpaceSelection.resolveOrDefault(parameters);
+        final String spaceName = SpaceSelection.resolve(parameters);
         final String commandLineArguments = parameters.get(constants.getCommandLineArgumentsKey());
         final String forcePush = parameters.get(constants.getForcePushKey());
 
@@ -381,7 +434,7 @@ public class CommandHelper {
       @Override
       protected String[] buildCommand(boolean masked) {
         final ArrayList<String> commands = new ArrayList<String>();
-        final String spaceName = SpaceSelection.resolveOrDefault(parameters);
+        final String spaceName = SpaceSelection.resolve(parameters);
         final String packageIds = parameters.get(constants.getPackageIdKey());
         final String packageVersion = parameters.get(constants.getPackageVersionKey());
         final String commandLineArguments = parameters.get(constants.getCommandLineArgumentsKey());
@@ -432,8 +485,9 @@ public class CommandHelper {
     final OctopusConstants constants = OctopusConstants.Instance;
     final ArrayList<String> commands = new ArrayList<>();
     final String deploymentTimeout = params.get(constants.getDeploymentTimeout());
-    final String cancelDeploymentTimeout = params.get(constants.getCancelDeploymentOnTimeout());
-    final String spaceName = SpaceSelection.resolveOrDefault(params);
+    final boolean cancelOnTimeout =
+        Boolean.parseBoolean(params.get(constants.getCancelDeploymentOnTimeout()));
+    final String spaceName = SpaceSelection.resolve(params);
     commands.add("task");
     commands.add("wait");
 
@@ -445,10 +499,10 @@ public class CommandHelper {
 
     if (StringUtils.isNotBlank(deploymentTimeout)) {
       commands.add("--timeout");
-      commands.add(deploymentTimeout);
+      commands.add(CommandUtils.toTimeoutSeconds(deploymentTimeout));
     }
 
-    if (StringUtils.isNotBlank(cancelDeploymentTimeout)) {
+    if (cancelOnTimeout) {
       commands.add("--cancel-on-timeout");
     }
 

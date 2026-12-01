@@ -27,7 +27,7 @@
   </td>
 </tr>
 <jsp:include page="../spacePicker.jsp">
-  <jsp:param name="note" value="Specify the Octopus Space name to deploy within. Leave blank to use the default space."/>
+  <jsp:param name="note" value="Specify the Octopus Space name to deploy within. Required unless the selected connection sets a space."/>
 </jsp:include>
 </l:settingsGroup>
 
@@ -45,7 +45,7 @@
       <td>
         <props:textProperty name="${keys.releaseNumberKey}" className="longField"/>
         <span class="error" id="error_${keys.releaseNumberKey}"></span>
-        <span class="smallNote">The number of the release to deploy, e.g., <code>latest</code>, <code>%octo.releaseNumber%</code> or <code>%build.number%</code>.</span>
+        <span class="smallNote">The number of the release to deploy, e.g., <code>%octo.releaseNumber%</code> or <code>%build.number%</code>.</span>
       </td>
     </tr>
     <tr>

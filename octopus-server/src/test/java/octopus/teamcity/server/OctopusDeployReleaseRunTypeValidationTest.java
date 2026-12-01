@@ -13,6 +13,8 @@ import jetbrains.buildServer.serverSide.RunTypeRegistry;
 import jetbrains.buildServer.web.openapi.PluginDescriptor;
 import octopus.teamcity.common.OctopusConstants;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class OctopusDeployReleaseRunTypeValidationTest {
   private static final OctopusConstants CONSTANTS = new OctopusConstants();
@@ -56,6 +58,24 @@ class OctopusDeployReleaseRunTypeValidationTest {
     assertThat(validate(properties)).contains(CONSTANTS.getServerKey(), CONSTANTS.getApiKey());
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"latest", "Latest", " LATEST "})
+  void latestReleaseNumberIsInvalid(final String releaseNumber) {
+    final Map<String, String> properties = withMandatoryNonCredentialFields(new HashMap<>());
+    properties.put(CONSTANTS.getConnectionIdKey(), "PROJECT_EXT_1");
+    properties.put(CONSTANTS.getReleaseNumberKey(), releaseNumber);
+    assertThat(validate(properties)).containsExactly(CONSTANTS.getReleaseNumberKey());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1.0.0-latest", "%octo.releaseNumber%"})
+  void releaseNumberContainingLatestIsValid(final String releaseNumber) {
+    final Map<String, String> properties = withMandatoryNonCredentialFields(new HashMap<>());
+    properties.put(CONSTANTS.getConnectionIdKey(), "PROJECT_EXT_1");
+    properties.put(CONSTANTS.getReleaseNumberKey(), releaseNumber);
+    assertThat(validate(properties)).isEmpty();
+  }
+
   @Test
   void stripsInlineCredentialFieldsWhenConnectionSelectedAndValidationPasses() {
     final Map<String, String> properties = withMandatoryNonCredentialFields(new HashMap<>());
@@ -88,5 +108,29 @@ class OctopusDeployReleaseRunTypeValidationTest {
     assertThat(properties)
         .containsKeys(
             CONSTANTS.getServerKey(), CONSTANTS.getApiKey(), CONSTANTS.getOctopusVersion());
+  }
+
+  @Test
+  void inlineStepWithoutASpaceIsInvalid() {
+    final Map<String, String> properties = withMandatoryNonCredentialFields(new HashMap<>());
+    properties.put(CONSTANTS.getServerKey(), "https://octo");
+    properties.put(CONSTANTS.getApiKey(), "API-KEY");
+    assertThat(validate(properties)).contains(CONSTANTS.getSpaceName());
+  }
+
+  @Test
+  void inlineStepWithASpaceIdIsValidForSpace() {
+    final Map<String, String> properties = withMandatoryNonCredentialFields(new HashMap<>());
+    properties.put(CONSTANTS.getServerKey(), "https://octo");
+    properties.put(CONSTANTS.getApiKey(), "API-KEY");
+    properties.put(CONSTANTS.getSpaceId(), "Spaces-1");
+    assertThat(validate(properties)).doesNotContain(CONSTANTS.getSpaceName());
+  }
+
+  @Test
+  void connectionStepWithoutASpaceIsValidForSpace() {
+    final Map<String, String> properties = withMandatoryNonCredentialFields(new HashMap<>());
+    properties.put(CONSTANTS.getConnectionIdKey(), "PROJECT_EXT_1");
+    assertThat(validate(properties)).doesNotContain(CONSTANTS.getSpaceName());
   }
 }

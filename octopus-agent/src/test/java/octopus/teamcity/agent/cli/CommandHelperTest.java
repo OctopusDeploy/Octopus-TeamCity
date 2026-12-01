@@ -130,6 +130,7 @@ class CommandHelperTest {
     final OctopusConstants constants = OctopusConstants.Instance;
 
     params.put(constants.getProjectNameKey(), "MyProject");
+    params.put(constants.getSpaceName(), "Default");
     params.put(constants.getRunbookNameKey(), "Rebuild indexes");
     params.put(constants.getRunbookSnapshotKey(), "Snapshot ABC");
     params.put(constants.getDeployToKey(), "Env1,Env2");
@@ -188,7 +189,7 @@ class CommandHelperTest {
     Map<String, String> params = new HashMap<>();
     final OctopusConstants constants = OctopusConstants.Instance;
 
-    params.put(constants.getDeploymentTimeout(), "600");
+    params.put(constants.getDeploymentTimeout(), "00:10:00");
     params.put(constants.getCancelDeploymentOnTimeout(), "true");
     params.put(constants.getSpaceName(), "MySpace");
 
@@ -208,6 +209,16 @@ class CommandHelperTest {
             "--output-format",
             "json",
             "--no-prompt");
+  }
+
+  @Test
+  void waitCommandLeavesTheTaskRunningWhenCancelOnTimeoutIsFalse() {
+    Map<String, String> params = new HashMap<>();
+    params.put(OctopusConstants.Instance.getCancelDeploymentOnTimeout(), "false");
+
+    String[] command = CommandHelper.wait(params, "task-42");
+
+    assertThat(command).doesNotContain("--cancel-on-timeout");
   }
 
   @Test
@@ -387,6 +398,32 @@ class CommandHelperTest {
   }
 
   @Test
+  void maskedLoginCommandHidesTheApiKey() {
+    Map<String, String> params = new HashMap<>();
+    final OctopusConstants constants = OctopusConstants.Instance;
+    params.put(constants.getServerKey(), "https://octo.example");
+    params.put(constants.getApiKey(), "API-KEY-123");
+
+    String[] command = CommandHelper.login(params).buildMaskedCommand();
+
+    assertThat(command).containsSequence("--api-key", "SECRET").doesNotContain("API-KEY-123");
+  }
+
+  @Test
+  void maskedLoginCommandHidesTheOidcIdToken() {
+    Map<String, String> params = new HashMap<>();
+    final OctopusConstants constants = OctopusConstants.Instance;
+    params.put(constants.getServerKey(), "https://octo.example");
+    params.put(constants.getApiKeySourceKey(), ConnectionPropertyNames.API_KEY_SOURCE_OIDC);
+    params.put(constants.getOidcServiceAccountIdKey(), "Spaces-SA-123");
+    params.put(constants.getOidcIdTokenKey(), "the-jwt-value");
+
+    String[] command = CommandHelper.login(params).buildMaskedCommand();
+
+    assertThat(command).containsSequence("--id-token", "SECRET").doesNotContain("the-jwt-value");
+  }
+
+  @Test
   void loginCommandUsesApiKeyForNonOidcSource() {
     Map<String, String> params = new HashMap<>();
     final OctopusConstants constants = OctopusConstants.Instance;
@@ -514,10 +551,5 @@ class CommandHelperTest {
     assertThat(Arrays.asList(CommandHelper.spaceView(params)))
         .containsExactly(
             "space", "view", "Build Platform", "--output-format", "json", "--no-prompt");
-  }
-
-  @Test
-  void spaceViewFallsBackToTheDefaultSpace() {
-    assertThat(Arrays.asList(CommandHelper.spaceView(new HashMap<>()))).contains("Default");
   }
 }
