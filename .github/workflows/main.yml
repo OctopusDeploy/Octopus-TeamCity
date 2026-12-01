@@ -91,7 +91,7 @@ jobs:
         else
           VERSION="${GitVersion_FullSemVer}"
         fi
-        echo "::set-output name=nuGetVersion::${VERSION}"
+        echo "nuGetVersion=${VERSION}" >> "$GITHUB_OUTPUT"
         echo "Version: ${VERSION}"
 
     - name: Build with gradle
@@ -102,8 +102,8 @@ jobs:
       run: |
         ./gradlew distZip -Pversion=${{ steps.git-version.outputs.nugetVersion }}
         PACKAGE_NAME=`./gradlew -q packageName  -Pversion=${{ steps.git-version.outputs.nugetVersion }}`
-        echo "::set-output name=package-created::$PACKAGE_NAME"
-        echo "::set-output name=package-basename::$(basename "$PACKAGE_NAME")"
+        echo "package-created=$PACKAGE_NAME" >> "$GITHUB_OUTPUT"
+        echo "package-basename=$(basename "$PACKAGE_NAME")" >> "$GITHUB_OUTPUT"
 
     - uses: actions/upload-artifact@v7
       with:
@@ -224,7 +224,7 @@ jobs:
         echo "::debug::${{github.event_name}}"
         OUTPUT_FILE="release_notes.txt"
         jq --raw-output '.release.body' ${{ github.event_path }} | sed 's#\r#  #g' > $OUTPUT_FILE
-        echo "::set-output name=release-note-file::$OUTPUT_FILE"
+        echo "release-note-file=$OUTPUT_FILE" >> "$GITHUB_OUTPUT"
 
     - name: Create a release in Octopus Deploy 🐙
       uses: OctopusDeploy/create-release-action@v4
