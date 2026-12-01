@@ -19,6 +19,7 @@ dependencyManagement {
             entry 'junit-jupiter-engine'
             entry 'junit-jupiter-params'
         }
+        dependency 'org.junit.platform:junit-platform-launcher:1.6.0'
         dependency 'org.assertj:assertj-core:3.18.1'
 
         dependency 'com.google.code.gson:gson:2.2.2'

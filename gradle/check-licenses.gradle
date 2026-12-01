@@ -148,7 +148,7 @@ task lazyDownloadLicenses() {
 }
 
 task checkLicenses {
-  description "Verify that all dependencies use accepted licenses."
+  description = "Verify that all dependencies use accepted licenses."
   dependsOn ':lazyDownloadLicenses'
 
   def bads = ""
