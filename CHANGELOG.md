@@ -1,5 +1,27 @@
 # Changelog
 
+## [7.0.0](https://github.com/OctopusDeploy/Octopus-TeamCity/compare/v6.8.1...v7.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* Remove legacy CLI and default new Go CLI ([#276](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/276))
+
+### Features
+
+* name the Octopus project beside each release link ([#310](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/310)) ([9e28d51](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/9e28d51c712ba08bde11663da7a7317642fa9528))
+* Remove legacy CLI and default new Go CLI ([#276](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/276)) ([5315b59](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/5315b592f59fd71b7a2290b41f386e5cfb497cc4))
+* show releases a chain's builds created on the chain build ([#309](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/309)) ([e48cbed](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/e48cbede2e379279ff3881acac5e57d4dcbd07b1))
+* show the created release on the build Overview tab ([#307](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/307)) ([c105e84](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/c105e84984f42296821db3f80314f3ebbf228bd2))
+
+
+### Bug Fixes
+
+* mark agents on an OS without a bundled Go CLI as incompatible ([#299](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/299)) ([ff4c26d](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/ff4c26dbd9cb4c67a20c253e2f7d76ffc853f988))
+* open the build log block each step closes, and keep CLI output lines apart ([#298](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/298)) ([36fac11](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/36fac11d066ed29e9da8cf97e53a4dc6963d5401))
+* require an Octopus space instead of falling back to Default ([#287](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/287)) ([b95c949](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/b95c9491b8bb2e191027e7cb1b142ebfcc54ff9a))
+* space the Overview release link from the section below it ([#308](https://github.com/OctopusDeploy/Octopus-TeamCity/issues/308)) ([c4c4b9b](https://github.com/OctopusDeploy/Octopus-TeamCity/commit/c4c4b9bf1ca8361770fcdf4cf8b622a5114dbd42))
+
 ## [6.8.1](https://github.com/OctopusDeploy/Octopus-TeamCity/compare/v6.8.0...v6.8.1) (2026-10-27)
 
 
