@@ -96,7 +96,7 @@ class OctopusReleaseLinkUiTest {
                     + "?buildTab=overview");
             page.waitForLoadState(LoadState.NETWORKIDLE);
 
-            assertThat(page.locator("div.octopusRelease a").first().getAttribute("href"))
+            assertThat(page.locator(".octopusRelease a").first().getAttribute("href"))
                 .isEqualTo(expectedLink);
             assertLogoLoads(page);
 
@@ -108,7 +108,7 @@ class OctopusReleaseLinkUiTest {
                     + "&buildTypeId=RelLinkUiIT_Create&fromSakuraUI=true");
             page.waitForLoadState(LoadState.NETWORKIDLE);
 
-            assertThat(page.locator("div.octopusRelease a").first().getAttribute("href"))
+            assertThat(page.locator(".octopusRelease a").first().getAttribute("href"))
                 .isEqualTo(expectedLink);
             assertLogoLoads(page);
           });
@@ -117,7 +117,7 @@ class OctopusReleaseLinkUiTest {
 
   private static void assertLogoLoads(final Page page) {
     final Object width =
-        page.locator("div.octopusRelease img")
+        page.locator(".octopusRelease img")
             .first()
             .evaluate(
                 "img => img.complete ? img.naturalWidth : new Promise(resolve => {"

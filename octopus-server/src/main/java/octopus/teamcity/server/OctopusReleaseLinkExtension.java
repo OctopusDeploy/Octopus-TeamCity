@@ -32,7 +32,7 @@ public class OctopusReleaseLinkExtension extends SimplePageExtension {
         pagePlaces,
         PlaceId.BUILD_SUMMARY,
         "octopusReleaseLink",
-        pluginDescriptor.getPluginResourcesPath("octopusReleaseLink.jsp"));
+        pluginDescriptor.getPluginResourcesPath("octopusReleaseSummary.jsp"));
     this.server = server;
     this.logoPath = pluginDescriptor.getPluginResourcesPath(ReleaseSummaries.LOGO);
     register();
