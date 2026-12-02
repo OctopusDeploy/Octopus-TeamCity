@@ -317,6 +317,53 @@ public final class TeamCityRest {
             + "\"}}");
   }
 
+  /** Creates a composite build configuration: one that only aggregates its dependencies. */
+  public void createCompositeBuildType(final String id, final String name, final String projectId)
+      throws Exception {
+    send(
+        "POST",
+        "/httpAuth/app/rest/buildTypes",
+        "application/json",
+        "{\"id\":\""
+            + id
+            + "\",\"name\":\""
+            + name
+            + "\",\"project\":{\"id\":\""
+            + projectId
+            + "\"},\"settings\":{\"property\":[{\"name\":\"buildConfigurationType\","
+            + "\"value\":\"COMPOSITE\"}]}}");
+  }
+
+  /** Makes {@code buildTypeId} take a snapshot dependency on {@code dependencyBuildTypeId}. */
+  public void addSnapshotDependency(final String buildTypeId, final String dependencyBuildTypeId)
+      throws Exception {
+    send(
+        "POST",
+        "/httpAuth/app/rest/buildTypes/id:" + buildTypeId + "/snapshot-dependencies",
+        "application/json",
+        "{\"type\":\"snapshot_dependency\",\"source-buildType\":{\"id\":\""
+            + dependencyBuildTypeId
+            + "\"}}");
+  }
+
+  /** Returns the id of the most recent build of a configuration. */
+  public String latestBuildId(final String buildTypeId) throws Exception {
+    final String body =
+        send(
+                "GET",
+                "/httpAuth/app/rest/builds?locator=buildType:(id:"
+                    + buildTypeId
+                    + "),count:1&fields=build(id)",
+                null,
+                null)
+            .body();
+    final Matcher m = Pattern.compile("\"id\"\\s*:\\s*(\\d+)").matcher(body);
+    if (!m.find()) {
+      throw new IllegalStateException("no build of " + buildTypeId + " in: " + body);
+    }
+    return m.group(1);
+  }
+
   /** Adds a Build Information (octopus.metadata) step referencing a connection. */
   public void addBuildInfoStepUsingConnection(
       final String buildTypeId,

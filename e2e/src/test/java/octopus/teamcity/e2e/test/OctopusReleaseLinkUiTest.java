@@ -29,7 +29,8 @@ import org.junit.jupiter.api.Test;
  * resolves, and they find the summary the agent published as a hidden artifact.
  *
  * <p>Both surfaces are checked: the Overview tab of the current UI, and the build summary of the
- * classic build page.
+ * classic build page. A chain build that depends on the build that created the release links to it
+ * too.
  */
 class OctopusReleaseLinkUiTest {
 
@@ -64,9 +65,14 @@ class OctopusReleaseLinkUiTest {
       tc.createBuildType("RelLinkUiIT_Create", "Create release", "RelLinkUiIT");
       tc.addCreateReleaseStepUsingConnection(
           "RelLinkUiIT_Create", connectionId, OCTOPUS_PROJECT, RELEASE_VERSION);
+      tc.createCompositeBuildType("RelLinkUiIT_Chain", "Chain", "RelLinkUiIT");
+      tc.addSnapshotDependency("RelLinkUiIT_Chain", "RelLinkUiIT_Create");
 
-      final String buildId = tc.triggerBuild("RelLinkUiIT_Create");
-      final String status = tc.waitForBuildFinished(buildId, Duration.ofMinutes(5));
+      // Triggering the chain runs the Create release build as its dependency.
+      final String chainBuildId = tc.triggerBuild("RelLinkUiIT_Chain");
+      tc.waitForBuildFinished(chainBuildId, Duration.ofMinutes(5));
+      final String buildId = tc.latestBuildId("RelLinkUiIT_Create");
+      final String status = tc.waitForBuildFinished(buildId, Duration.ofMinutes(1));
       assertThat(status)
           .withFailMessage("Build did not succeed. Log:\n%s", tc.downloadBuildLog(buildId))
           .isEqualTo("SUCCESS");
@@ -111,6 +117,16 @@ class OctopusReleaseLinkUiTest {
             assertThat(page.locator(".octopusRelease a").first().getAttribute("href"))
                 .isEqualTo(expectedLink);
             assertLogoLoads(page);
+
+            page.navigate(
+                stack.tcBaseUrl()
+                    + "/buildConfiguration/RelLinkUiIT_Chain/"
+                    + chainBuildId
+                    + "?buildTab=overview");
+            page.waitForLoadState(LoadState.NETWORKIDLE);
+
+            assertThat(page.locator(".octopusRelease a").first().getAttribute("href"))
+                .isEqualTo(expectedLink);
           });
     }
   }
