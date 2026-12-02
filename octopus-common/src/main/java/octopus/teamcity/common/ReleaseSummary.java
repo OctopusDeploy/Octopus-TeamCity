@@ -6,6 +6,8 @@ import java.io.OutputStream;
 import java.util.Optional;
 import java.util.Properties;
 
+import org.jetbrains.annotations.Nullable;
+
 /**
  * What a step records about the release it created, so the build overview can link to it after the
  * build is over. It travels as a hidden build artifact, which means it is served by TeamCity's own
@@ -22,8 +24,8 @@ public final class ReleaseSummary {
   private static final String PROJECT_KEY = "project";
 
   private final String url;
-  private final String version;
-  private final String project;
+  @Nullable private final String version;
+  @Nullable private final String project;
 
   /**
    * One file per step, so a build that creates several releases records all of them rather than
@@ -37,11 +39,9 @@ public final class ReleaseSummary {
     return artifactName.startsWith(ARTIFACT_PREFIX) && artifactName.endsWith(ARTIFACT_SUFFIX);
   }
 
-  /**
-   * {@code version} and {@code project} may be null; summaries recorded by older plugins have no
-   * project.
-   */
-  public ReleaseSummary(final String url, final String version, final String project) {
+  /** Summaries recorded by older plugins have no project. */
+  public ReleaseSummary(
+      final String url, @Nullable final String version, @Nullable final String project) {
     this.url = url;
     this.version = version;
     this.project = project;
@@ -51,11 +51,13 @@ public final class ReleaseSummary {
     return url;
   }
 
+  @Nullable
   public String getVersion() {
     return version;
   }
 
   /** The name of the Octopus project the release belongs to. */
+  @Nullable
   public String getProject() {
     return project;
   }
