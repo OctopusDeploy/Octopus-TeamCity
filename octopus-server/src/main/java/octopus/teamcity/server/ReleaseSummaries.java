@@ -20,6 +20,9 @@ import octopus.teamcity.common.ReleaseSummary;
  * it) still only reads the artifacts once.
  */
 final class ReleaseSummaries {
+  /** The logo shown beside each release, as a plugin resource. */
+  static final String LOGO = "octopus.svg";
+
   private static final String REQUEST_KEY = "octopus.release.summaries";
 
   private ReleaseSummaries() {}

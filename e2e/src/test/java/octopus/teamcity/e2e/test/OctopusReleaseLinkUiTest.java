@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 
+import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.LoadState;
 import octopus.teamcity.e2e.dsl.OctopusProvisioner;
 import octopus.teamcity.e2e.dsl.OctopusTeamCityStack;
@@ -24,12 +25,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The server half of the release link: a build that created a release links to it. Only a browser
- * can prove this end of it — that the tab and summary extensions are registered, their JSP
+ * can prove this end of it — that the Overview and summary extensions are registered, their JSP
  * resolves, and they find the summary the agent published as a hidden artifact.
  *
- * <p>Both surfaces are checked. The current UI renders a plugin's tab (inside its classic-UI
- * adapter) but has no slot for a fragment of the build summary, which only the classic build page
- * shows.
+ * <p>Both surfaces are checked: the Overview tab of the current UI, and the build summary of the
+ * classic build page.
  */
 class OctopusReleaseLinkUiTest {
 
@@ -89,23 +89,16 @@ class OctopusReleaseLinkUiTest {
       PlaywrightUi.withLoggedInPage(
           stack,
           page -> {
-            // The build page of the current UI: an "Octopus Deploy" tab holding the link.
             page.navigate(
                 stack.tcBaseUrl()
                     + "/buildConfiguration/RelLinkUiIT_Create/"
                     + buildId
-                    + "?buildTab=octopusRelease");
+                    + "?buildTab=overview");
             page.waitForLoadState(LoadState.NETWORKIDLE);
 
-            assertThat(page.locator("[aria-label='Octopus Deploy']").count())
-                .withFailMessage("Build page has no Octopus Deploy tab")
-                .isPositive();
-            assertThat(
-                    page.frameLocator("iframe[title='Octopus Deploy']")
-                        .locator("div.octopusRelease a")
-                        .first()
-                        .getAttribute("href"))
+            assertThat(page.locator("div.octopusRelease a").first().getAttribute("href"))
                 .isEqualTo(expectedLink);
+            assertLogoLoads(page);
 
             // The classic build page, where the same link also sits in the build's summary.
             page.navigate(
@@ -117,8 +110,22 @@ class OctopusReleaseLinkUiTest {
 
             assertThat(page.locator("div.octopusRelease a").first().getAttribute("href"))
                 .isEqualTo(expectedLink);
+            assertLogoLoads(page);
           });
     }
+  }
+
+  private static void assertLogoLoads(final Page page) {
+    final Object width =
+        page.locator("div.octopusRelease img")
+            .first()
+            .evaluate(
+                "img => img.complete ? img.naturalWidth : new Promise(resolve => {"
+                    + " img.onload = () => resolve(img.naturalWidth);"
+                    + " img.onerror = () => resolve(0); })");
+    assertThat(((Number) width).intValue())
+        .withFailMessage("The Octopus logo beside the release did not load")
+        .isPositive();
   }
 
   @AfterEach

@@ -17,11 +17,12 @@ import org.jetbrains.annotations.NotNull;
  * Puts the releases a build created into the build's summary, from what its steps recorded. Builds
  * that created no release contribute nothing to the page.
  *
- * <p>This is the classic build page's surface: the current UI has no slot for a fragment of the
- * build summary, and shows {@link OctopusReleaseTab} instead.
+ * <p>The build summary is on the classic build page only. The current UI's Overview tab gets the
+ * releases from {@link OctopusReleaseOverviewController}.
  */
 public class OctopusReleaseLinkExtension extends SimplePageExtension {
   private final SBuildServer server;
+  private final String logoPath;
 
   public OctopusReleaseLinkExtension(
       final PagePlaces pagePlaces,
@@ -33,6 +34,7 @@ public class OctopusReleaseLinkExtension extends SimplePageExtension {
         "octopusReleaseLink",
         pluginDescriptor.getPluginResourcesPath("octopusReleaseLink.jsp"));
     this.server = server;
+    this.logoPath = pluginDescriptor.getPluginResourcesPath(ReleaseSummaries.LOGO);
     register();
   }
 
@@ -47,6 +49,7 @@ public class OctopusReleaseLinkExtension extends SimplePageExtension {
     final List<ReleaseSummary> releases = releasesOf(request);
     if (!releases.isEmpty()) {
       model.put("octopusReleases", releases);
+      model.put("octopusLogoPath", logoPath);
     }
   }
 
