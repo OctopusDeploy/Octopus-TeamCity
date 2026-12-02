@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import javax.servlet.http.HttpServletRequest;
 
+import jetbrains.buildServer.serverSide.BuildPromotion;
 import jetbrains.buildServer.serverSide.SBuild;
 import jetbrains.buildServer.serverSide.SBuildServer;
 import jetbrains.buildServer.serverSide.artifacts.BuildArtifact;
@@ -60,11 +61,20 @@ class OctopusReleaseLinkExtensionTest {
     return new OctopusReleaseLinkExtension(pagePlaces, pluginDescriptor, server);
   }
 
-  /** A build whose hidden artifact directory holds the given files. */
-  private void buildWithHiddenFiles(final List<BuildArtifact> files) {
-    final SBuild build = mock(SBuild.class);
-    when(build.getBuildId()).thenReturn(BUILD_ID);
+  /** The build the page shows, whose hidden artifact directory holds the given files. */
+  private SBuild buildWithHiddenFiles(final List<BuildArtifact> files) {
+    final SBuild build = anyBuildWithHiddenFiles(BUILD_ID, files);
     when(server.findBuildInstanceById(BUILD_ID)).thenReturn(build);
+    return build;
+  }
+
+  private static SBuild anyBuildWithHiddenFiles(
+      final long buildId, final List<BuildArtifact> files) {
+    final SBuild build = mock(SBuild.class);
+    when(build.getBuildId()).thenReturn(buildId);
+    final BuildPromotion promotion = mock(BuildPromotion.class);
+    when(promotion.getAssociatedBuild()).thenReturn(build);
+    when(build.getBuildPromotion()).thenReturn(promotion);
 
     final BuildArtifact directory = mock(BuildArtifact.class);
     when(directory.getChildren()).thenReturn(files);
@@ -77,6 +87,16 @@ class OctopusReleaseLinkExtensionTest {
     final BuildArtifacts artifacts = mock(BuildArtifacts.class);
     when(artifacts.findArtifact(ReleaseSummary.ARTIFACT_DIRECTORY)).thenReturn(holder);
     when(build.getArtifacts(BuildArtifactsViewMode.VIEW_ALL)).thenReturn(artifacts);
+    return build;
+  }
+
+  /** Gives the build snapshot dependencies, listed the way TeamCity does: direct ones last. */
+  private static void dependsOn(final SBuild build, final SBuild... dependenciesDirectLast) {
+    final List<BuildPromotion> promotions = new ArrayList<>();
+    for (final SBuild dependency : dependenciesDirectLast) {
+      promotions.add(dependency.getBuildPromotion());
+    }
+    when(build.getBuildPromotion().getAllDependencies()).thenAnswer(invocation -> promotions);
   }
 
   private static BuildArtifact summaryOf(
@@ -128,6 +148,48 @@ class OctopusReleaseLinkExtensionTest {
 
     assertThat(releasesIn(model)).hasSize(2);
     assertThat(releasesIn(model).get(1).getUrl()).isEqualTo(OTHER_RELEASE_URL);
+  }
+
+  @Test
+  void showsTheReleaseASnapshotDependencyCreated() throws Exception {
+    final SBuild chain = buildWithHiddenFiles(Collections.emptyList());
+    dependsOn(
+        chain,
+        anyBuildWithHiddenFiles(7, Collections.emptyList()),
+        anyBuildWithHiddenFiles(
+            8, Collections.singletonList(summaryOf("RUNNER_1", RELEASE_URL, "1.2.3"))));
+    final OctopusReleaseLinkExtension extension = extension();
+
+    assertThat(extension.isAvailable(request)).isTrue();
+
+    final Map<String, Object> model = new HashMap<>();
+    extension.fillModel(model, request);
+
+    assertThat(releasesIn(model)).hasSize(1);
+    assertThat(releasesIn(model).get(0).getUrl()).isEqualTo(RELEASE_URL);
+  }
+
+  @Test
+  void listsTheBuildsOwnReleasesBeforeThoseOfItsNearestDependencies() throws Exception {
+    final String transitiveReleaseUrl =
+        "https://my.octopus.app/app#/Spaces-162/releases/Releases-16";
+    final SBuild build =
+        buildWithHiddenFiles(
+            Collections.singletonList(summaryOf("RUNNER_1", RELEASE_URL, "1.2.3")));
+    dependsOn(
+        build,
+        anyBuildWithHiddenFiles(
+            7, Collections.singletonList(summaryOf("RUNNER_2", transitiveReleaseUrl, "7.0.0"))),
+        anyBuildWithHiddenFiles(
+            8, Collections.singletonList(summaryOf("RUNNER_3", OTHER_RELEASE_URL, "8.0.0"))));
+    final OctopusReleaseLinkExtension extension = extension();
+
+    final Map<String, Object> model = new HashMap<>();
+    extension.fillModel(model, request);
+
+    assertThat(releasesIn(model))
+        .extracting(ReleaseSummary::getUrl)
+        .containsExactly(RELEASE_URL, OTHER_RELEASE_URL, transitiveReleaseUrl);
   }
 
   @Test
