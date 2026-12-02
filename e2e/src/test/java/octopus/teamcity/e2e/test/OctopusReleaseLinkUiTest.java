@@ -105,6 +105,8 @@ class OctopusReleaseLinkUiTest {
             assertThat(page.locator(".octopusRelease a").first().getAttribute("href"))
                 .isEqualTo(expectedLink);
             assertLogoLoads(page);
+            assertThat(page.locator(".octopusRelease").first().innerText())
+                .contains(OCTOPUS_PROJECT + " release:");
 
             // The classic build page, where the same link also sits in the build's summary.
             page.navigate(
@@ -117,6 +119,8 @@ class OctopusReleaseLinkUiTest {
             assertThat(page.locator(".octopusRelease a").first().getAttribute("href"))
                 .isEqualTo(expectedLink);
             assertLogoLoads(page);
+            assertThat(page.locator(".octopusRelease").first().innerText())
+                .contains(OCTOPUS_PROJECT);
 
             page.navigate(
                 stack.tcBaseUrl()

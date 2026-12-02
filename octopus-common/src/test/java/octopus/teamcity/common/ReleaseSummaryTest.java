@@ -23,19 +23,36 @@ class ReleaseSummaryTest {
     final Optional<ReleaseSummary> read =
         roundTrip(
             new ReleaseSummary(
-                "https://my.octopus.app/app#/Spaces-1/releases/Releases-14", "1.2.3"));
+                "https://my.octopus.app/app#/Spaces-1/releases/Releases-14",
+                "1.2.3",
+                "Octopus Server"));
 
     assertThat(read).isPresent();
     assertThat(read.get().getUrl())
         .isEqualTo("https://my.octopus.app/app#/Spaces-1/releases/Releases-14");
     assertThat(read.get().getVersion()).isEqualTo("1.2.3");
+    assertThat(read.get().getProject()).isEqualTo("Octopus Server");
+  }
+
+  @Test
+  void readsASummaryRecordedWithoutAProject() throws Exception {
+    final Optional<ReleaseSummary> read =
+        ReleaseSummary.readFrom(
+            new ByteArrayInputStream(
+                "url=https\\://my.octopus.app/app\\#/Spaces-1/releases/Releases-14\nversion=1.2.3"
+                    .getBytes("UTF-8")));
+
+    assertThat(read).isPresent();
+    assertThat(read.get().getVersion()).isEqualTo("1.2.3");
+    assertThat(read.get().getProject()).isNull();
   }
 
   @Test
   void keepsTheUrlOfAReleaseWithoutAKnownVersion() throws Exception {
     final Optional<ReleaseSummary> read =
         roundTrip(
-            new ReleaseSummary("https://my.octopus.app/app#/Spaces-1/releases/Releases-14", null));
+            new ReleaseSummary(
+                "https://my.octopus.app/app#/Spaces-1/releases/Releases-14", null, null));
 
     assertThat(read).isPresent();
     assertThat(read.get().getVersion()).isNull();

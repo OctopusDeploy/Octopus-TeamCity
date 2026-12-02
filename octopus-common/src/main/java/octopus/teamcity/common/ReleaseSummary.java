@@ -6,6 +6,8 @@ import java.io.OutputStream;
 import java.util.Optional;
 import java.util.Properties;
 
+import org.jetbrains.annotations.Nullable;
+
 /**
  * What a step records about the release it created, so the build overview can link to it after the
  * build is over. It travels as a hidden build artifact, which means it is served by TeamCity's own
@@ -19,9 +21,11 @@ public final class ReleaseSummary {
 
   private static final String URL_KEY = "url";
   private static final String VERSION_KEY = "version";
+  private static final String PROJECT_KEY = "project";
 
   private final String url;
-  private final String version;
+  @Nullable private final String version;
+  @Nullable private final String project;
 
   /**
    * One file per step, so a build that creates several releases records all of them rather than
@@ -35,17 +39,27 @@ public final class ReleaseSummary {
     return artifactName.startsWith(ARTIFACT_PREFIX) && artifactName.endsWith(ARTIFACT_SUFFIX);
   }
 
-  public ReleaseSummary(final String url, final String version) {
+  /** Summaries recorded by older plugins have no project. */
+  public ReleaseSummary(
+      final String url, @Nullable final String version, @Nullable final String project) {
     this.url = url;
     this.version = version;
+    this.project = project;
   }
 
   public String getUrl() {
     return url;
   }
 
+  @Nullable
   public String getVersion() {
     return version;
+  }
+
+  /** The name of the Octopus project the release belongs to. */
+  @Nullable
+  public String getProject() {
+    return project;
   }
 
   public void writeTo(final OutputStream destination) throws IOException {
@@ -53,6 +67,9 @@ public final class ReleaseSummary {
     properties.setProperty(URL_KEY, url);
     if (version != null) {
       properties.setProperty(VERSION_KEY, version);
+    }
+    if (project != null) {
+      properties.setProperty(PROJECT_KEY, project);
     }
     properties.store(destination, "The Octopus Deploy release this build created");
   }
@@ -67,6 +84,8 @@ public final class ReleaseSummary {
       return Optional.empty();
     }
 
-    return Optional.of(new ReleaseSummary(url, properties.getProperty(VERSION_KEY)));
+    return Optional.of(
+        new ReleaseSummary(
+            url, properties.getProperty(VERSION_KEY), properties.getProperty(PROJECT_KEY)));
   }
 }

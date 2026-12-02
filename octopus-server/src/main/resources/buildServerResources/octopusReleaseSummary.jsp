@@ -14,6 +14,7 @@
       <td class="st labels">Octopus release:</td>
       <td class="st">
         <img src="<c:url value='${octopusLogoPath}'/>" alt="" width="16" height="16" style="vertical-align: text-bottom;"/>
+        <c:out value="${release.project}"/>
         <a href="<c:out value='${release.url}'/>" target="_blank" rel="noreferrer noopener">
           <c:out value="${empty release.version ? release.url : release.version}"/>
         </a>
