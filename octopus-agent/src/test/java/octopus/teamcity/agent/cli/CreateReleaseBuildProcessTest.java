@@ -77,7 +77,13 @@ class CreateReleaseBuildProcessTest {
   @Test
   void recordsTheReleaseForTheBuildOverview() throws Exception {
     final List<OctopusCommandBuilder> commands =
-        buildProcessFor(params(CONSTANTS.getServerKey(), "https://my.octopus.app")).createCommand();
+        buildProcessFor(
+                params(
+                    CONSTANTS.getServerKey(),
+                    "https://my.octopus.app",
+                    CONSTANTS.getProjectNameKey(),
+                    "Octopus Server"))
+            .createCommand();
 
     Commands.of(commands, SpaceViewCommand.class).readResponse(SPACE_VIEW_JSON);
     Commands.of(commands, CreateReleaseCommand.class).readResponse(CREATE_RELEASE_JSON);
@@ -89,6 +95,7 @@ class CreateReleaseBuildProcessTest {
       assertThat(release.get().getUrl())
           .isEqualTo("https://my.octopus.app/app#/Spaces-162/releases/Releases-14");
       assertThat(release.get().getVersion()).isEqualTo("1.2.3");
+      assertThat(release.get().getProject()).isEqualTo("Octopus Server");
     }
 
     verify(logger)

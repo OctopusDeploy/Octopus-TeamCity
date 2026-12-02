@@ -122,8 +122,12 @@ public class CreateReleaseBuildProcess extends CLIBuildProcess {
       logger.message(setParameter(RELEASE_NUMBER_PARAMETER, response.version().get()));
     }
 
+    final String projectName = parameters.get(constants.getProjectNameKey());
     publishSummaryForTheBuildOverview(
-        new ReleaseSummary(link.get(), response.version().orElse(null)));
+        new ReleaseSummary(
+            link.get(),
+            response.version().orElse(null),
+            StringUtils.isBlank(projectName) ? null : projectName.trim()));
   }
 
   /**

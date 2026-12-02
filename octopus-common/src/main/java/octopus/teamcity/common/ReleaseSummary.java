@@ -19,9 +19,11 @@ public final class ReleaseSummary {
 
   private static final String URL_KEY = "url";
   private static final String VERSION_KEY = "version";
+  private static final String PROJECT_KEY = "project";
 
   private final String url;
   private final String version;
+  private final String project;
 
   /**
    * One file per step, so a build that creates several releases records all of them rather than
@@ -35,9 +37,14 @@ public final class ReleaseSummary {
     return artifactName.startsWith(ARTIFACT_PREFIX) && artifactName.endsWith(ARTIFACT_SUFFIX);
   }
 
-  public ReleaseSummary(final String url, final String version) {
+  /**
+   * {@code version} and {@code project} may be null; summaries recorded by older plugins have no
+   * project.
+   */
+  public ReleaseSummary(final String url, final String version, final String project) {
     this.url = url;
     this.version = version;
+    this.project = project;
   }
 
   public String getUrl() {
@@ -48,11 +55,19 @@ public final class ReleaseSummary {
     return version;
   }
 
+  /** The name of the Octopus project the release belongs to. */
+  public String getProject() {
+    return project;
+  }
+
   public void writeTo(final OutputStream destination) throws IOException {
     final Properties properties = new Properties();
     properties.setProperty(URL_KEY, url);
     if (version != null) {
       properties.setProperty(VERSION_KEY, version);
+    }
+    if (project != null) {
+      properties.setProperty(PROJECT_KEY, project);
     }
     properties.store(destination, "The Octopus Deploy release this build created");
   }
@@ -67,6 +82,8 @@ public final class ReleaseSummary {
       return Optional.empty();
     }
 
-    return Optional.of(new ReleaseSummary(url, properties.getProperty(VERSION_KEY)));
+    return Optional.of(
+        new ReleaseSummary(
+            url, properties.getProperty(VERSION_KEY), properties.getProperty(PROJECT_KEY)));
   }
 }
