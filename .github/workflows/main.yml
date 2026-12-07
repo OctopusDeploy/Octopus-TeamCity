@@ -55,9 +55,9 @@ jobs:
     - name: Install GitVersion
       uses: gittools/actions/gitversion/setup@v5.0.0
       with:
-        # gittools/actions 4.7.x requires GitVersion >=6.2.0 <7.0.0; '5.x' resolves to 5.12.0 and the
-        # setup step rejects it. See https://github.com/GitTools/actions/blob/main/docs/versions.md
-        versionSpec: '6.x'
+        # gittools/actions 5.x requires GitVersion >=7.0.0 <7.1.0, and the setup step rejects any
+        # other version. See https://github.com/GitTools/actions/blob/main/docs/versions.md
+        versionSpec: '7.0.x'
 
     - name: Call GitVersion
       uses: gittools/actions/gitversion/execute@v5.0.0
