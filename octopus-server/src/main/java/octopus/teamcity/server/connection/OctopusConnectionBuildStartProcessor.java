@@ -17,9 +17,11 @@ package octopus.teamcity.server.connection;
 
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.intellij.openapi.diagnostic.Logger;
 import jetbrains.buildServer.BuildProblemData;
@@ -27,6 +29,7 @@ import jetbrains.buildServer.ExtensionHolder;
 import jetbrains.buildServer.log.Loggers;
 import jetbrains.buildServer.serverSide.BuildStartContext;
 import jetbrains.buildServer.serverSide.BuildStartContextProcessor;
+import jetbrains.buildServer.serverSide.SBuildFeatureDescriptor;
 import jetbrains.buildServer.serverSide.SBuildType;
 import jetbrains.buildServer.serverSide.SProject;
 import jetbrains.buildServer.serverSide.SRunnerContext;
@@ -107,6 +110,12 @@ public class OctopusConnectionBuildStartProcessor implements BuildStartContextPr
         setIfPresent(runner, CONSTANTS.getApiKey(), reference == null ? null : reference.trim());
       } else if (ConnectionPropertyNames.API_KEY_SOURCE_OIDC.equals(source)) {
         injectOidcCredentials(buildStartContext.getBuild(), runner, project, connParams);
+      } else if (ConnectionPropertyNames.API_KEY_SOURCE_OIDC_JWT.equals(source)) {
+        injectOidcJwtCredentials(
+            buildStartContext.getBuild(),
+            runner,
+            resolved.get().getConnectionDisplayName(),
+            connParams);
       } else {
         // either it's blank (legacy) or API_KEY_SOURCE_KEY
         setIfPresent(
@@ -170,6 +179,55 @@ public class OctopusConnectionBuildStartProcessor implements BuildStartContextPr
         CONSTANTS.getApiKeySourceKey(), ConnectionPropertyNames.API_KEY_SOURCE_OIDC);
     runner.addRunnerParameter(CONSTANTS.getOidcServiceAccountIdKey(), audience.trim());
     runner.addRunnerParameter(CONSTANTS.getOidcIdTokenKey(), "%" + tokenVariable + "%");
+  }
+
+  /**
+   * Points the step at the token that the JetBrains {@code oidcTokenInParams} build feature puts in
+   * a build parameter. Only the parameter reference is injected; TeamCity substitutes the token
+   * when the agent receives the build.
+   */
+  private void injectOidcJwtCredentials(
+      final SRunningBuild build,
+      final SRunnerContext runner,
+      final String connectionName,
+      final Map<String, String> connParams) {
+    final String storedServiceAccountId =
+        connParams.get(CONNECTION_KEYS.getOidcServiceAccountIdPropertyName());
+    final String serviceAccountId =
+        storedServiceAccountId == null ? "" : storedServiceAccountId.trim();
+    final List<Map<String, String>> featureParameters =
+        build.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE).stream()
+            .map(SBuildFeatureDescriptor::getParameters)
+            .collect(Collectors.toList());
+    final OidcJwtFeatureMatcher.Match match =
+        OidcJwtFeatureMatcher.match(serviceAccountId, featureParameters);
+
+    final String connectionDescription =
+        "Octopus connection '" + connectionName + "' uses a TeamCity OIDC token, but ";
+    switch (match.getOutcome()) {
+      case FEATURE_MISSING:
+        failBuild(
+            build,
+            "octopusOidcJwtFeatureMissing",
+            connectionDescription
+                + "this build has no enabled \"OIDC Token (in build parameters)\" build feature.");
+        return;
+      case AUDIENCE_MISMATCH:
+        failBuild(
+            build,
+            "octopusOidcJwtAudienceMismatch",
+            connectionDescription
+                + "no \"OIDC Token (in build parameters)\" build feature has the service account id '"
+                + serviceAccountId
+                + "' as its only audience.");
+        return;
+      default:
+        runner.addRunnerParameter(
+            CONSTANTS.getApiKeySourceKey(), ConnectionPropertyNames.API_KEY_SOURCE_OIDC);
+        runner.addRunnerParameter(CONSTANTS.getOidcServiceAccountIdKey(), serviceAccountId);
+        runner.addRunnerParameter(
+            CONSTANTS.getOidcIdTokenKey(), "%" + match.getTokenParameter() + "%");
+    }
   }
 
   private void setIfPresent(final SRunnerContext runner, final String key, final String value) {

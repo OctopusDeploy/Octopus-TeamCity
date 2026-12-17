@@ -2,22 +2,27 @@ package octopus.teamcity.server.connection;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import jetbrains.buildServer.BuildProblemData;
 import jetbrains.buildServer.ExtensionHolder;
 import jetbrains.buildServer.serverSide.BuildStartContext;
+import jetbrains.buildServer.serverSide.SBuildFeatureDescriptor;
 import jetbrains.buildServer.serverSide.SBuildType;
 import jetbrains.buildServer.serverSide.SProject;
 import jetbrains.buildServer.serverSide.SRunnerContext;
@@ -378,5 +383,143 @@ class OctopusConnectionBuildStartProcessorTest {
     verify(runnerContext, never())
         .addRunnerParameter(eq(CONSTANTS.getApiKeySourceKey()), anyString());
     verify(build).addBuildProblem(any(BuildProblemData.class));
+  }
+
+  private OAuthConnectionDescriptor oidcJwtConnectionWith(final String serviceAccountId) {
+    final OAuthConnectionDescriptor descriptor = mock(OAuthConnectionDescriptor.class);
+    final Map<String, String> params = new HashMap<>();
+    params.put(ConnectionPropertyNames.SERVER_URL, "https://octo");
+    params.put(
+        ConnectionPropertyNames.API_KEY_SOURCE, ConnectionPropertyNames.API_KEY_SOURCE_OIDC_JWT);
+    params.put(ConnectionPropertyNames.OIDC_SERVICE_ACCOUNT_ID, serviceAccountId);
+    when(descriptor.getParameters()).thenReturn(params);
+    when(descriptor.getConnectionDisplayName()).thenReturn("Octopus Prod");
+    return descriptor;
+  }
+
+  private SBuildFeatureDescriptor oidcJwtFeatureWith(
+      final String audiences, final String buildParam) {
+    final SBuildFeatureDescriptor feature = mock(SBuildFeatureDescriptor.class);
+    final Map<String, String> params = new HashMap<>();
+    params.put(ConnectionPropertyNames.OIDC_JWT_FEATURE_AUDIENCES_PARAM, audiences);
+    if (buildParam != null) {
+      params.put(ConnectionPropertyNames.OIDC_JWT_FEATURE_BUILD_PARAM, buildParam);
+    }
+    when(feature.getParameters()).thenReturn(params);
+    return feature;
+  }
+
+  private void givenOidcJwtConnection(
+      final String serviceAccountId, final SBuildFeatureDescriptor... features) {
+    final Map<String, String> properties = new HashMap<>();
+    properties.put(CONSTANTS.getConnectionIdKey(), "CONN_JWT");
+    when(runnerContext.getParameters()).thenReturn(properties);
+    final OAuthConnectionDescriptor connection = oidcJwtConnectionWith(serviceAccountId);
+    when(connectionsManager.resolve(project, "CONN_JWT")).thenReturn(Optional.of(connection));
+    final List<SBuildFeatureDescriptor> enabledFeatures = Arrays.asList(features);
+    doReturn(enabledFeatures)
+        .when(build)
+        .getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE);
+  }
+
+  private void verifyBuildProblem(final String identity, final String description) {
+    verify(build)
+        .addBuildProblem(
+            argThat(
+                (BuildProblemData problem) ->
+                    identity.equals(problem.getIdentity())
+                        && "OctopusConnection".equals(problem.getType())
+                        && description.equals(problem.getDescription())));
+  }
+
+  @Test
+  void oidcJwtSourceInjectsTheServiceAccountAndTokenReference() {
+    givenOidcJwtConnection("ACCOUNT", oidcJwtFeatureWith("ACCOUNT", "env.MY_TOKEN"));
+
+    processor.updateParameters(buildStartContext);
+
+    verify(runnerContext)
+        .addRunnerParameter(
+            CONSTANTS.getApiKeySourceKey(), ConnectionPropertyNames.API_KEY_SOURCE_OIDC);
+    verify(runnerContext).addRunnerParameter(CONSTANTS.getOidcServiceAccountIdKey(), "ACCOUNT");
+    verify(runnerContext).addRunnerParameter(CONSTANTS.getOidcIdTokenKey(), "%env.MY_TOKEN%");
+  }
+
+  @Test
+  void oidcJwtSourceDefaultsTheTokenParameter() {
+    givenOidcJwtConnection("ACCOUNT", oidcJwtFeatureWith("ACCOUNT", null));
+
+    processor.updateParameters(buildStartContext);
+
+    verify(runnerContext)
+        .addRunnerParameter(CONSTANTS.getOidcIdTokenKey(), "%env.TEAMCITY_BUILD_OIDC_TOKEN%");
+  }
+
+  @Test
+  void oidcJwtSourceTrimsTheServiceAccountIdBeforeMatchingAndInjecting() {
+    givenOidcJwtConnection(" ACCOUNT ", oidcJwtFeatureWith("ACCOUNT", "env.MY_TOKEN"));
+
+    processor.updateParameters(buildStartContext);
+
+    verify(runnerContext).addRunnerParameter(CONSTANTS.getOidcServiceAccountIdKey(), "ACCOUNT");
+    verify(runnerContext).addRunnerParameter(CONSTANTS.getOidcIdTokenKey(), "%env.MY_TOKEN%");
+    verify(build, never()).addBuildProblem(any(BuildProblemData.class));
+  }
+
+  @Test
+  void oidcJwtSourceWithNoFeatureFailsTheBuild() {
+    givenOidcJwtConnection("ACCOUNT");
+
+    processor.updateParameters(buildStartContext);
+
+    verifyBuildProblem(
+        "octopusOidcJwtFeatureMissing",
+        "Octopus connection 'Octopus Prod' uses a TeamCity OIDC token, but this build has no"
+            + " enabled \"OIDC Token (in build parameters)\" build feature.");
+    verify(runnerContext, never())
+        .addRunnerParameter(eq(CONSTANTS.getOidcIdTokenKey()), anyString());
+    verify(runnerContext, never())
+        .addRunnerParameter(eq(CONSTANTS.getApiKeySourceKey()), anyString());
+  }
+
+  @Test
+  void oidcJwtSourceWithNoMatchingAudienceFailsTheBuild() {
+    givenOidcJwtConnection("ACCOUNT", oidcJwtFeatureWith("ACCOUNT\nhttps://other", "env.MY_TOKEN"));
+
+    processor.updateParameters(buildStartContext);
+
+    verifyBuildProblem(
+        "octopusOidcJwtAudienceMismatch",
+        "Octopus connection 'Octopus Prod' uses a TeamCity OIDC token, but no \"OIDC Token (in"
+            + " build parameters)\" build feature has the service account id 'ACCOUNT' as its only"
+            + " audience.");
+    verify(runnerContext, never())
+        .addRunnerParameter(eq(CONSTANTS.getOidcIdTokenKey()), anyString());
+    verify(runnerContext, never())
+        .addRunnerParameter(eq(CONSTANTS.getApiKeySourceKey()), anyString());
+  }
+
+  @Test
+  void oidcJwtSourceIgnoresADisabledFeature() {
+    // getBuildFeaturesOfType returns only the enabled features, so a disabled one is absent.
+    givenOidcJwtConnection("ACCOUNT");
+
+    processor.updateParameters(buildStartContext);
+
+    verify(build, times(1)).addBuildProblem(any(BuildProblemData.class));
+    verify(build)
+        .addBuildProblem(
+            argThat(
+                (BuildProblemData problem) ->
+                    "octopusOidcJwtFeatureMissing".equals(problem.getIdentity())));
+  }
+
+  @Test
+  void oidcJwtSourceDoesNotInjectAnApiKey() {
+    givenOidcJwtConnection("ACCOUNT", oidcJwtFeatureWith("ACCOUNT", null));
+
+    processor.updateParameters(buildStartContext);
+
+    verify(runnerContext, never()).addRunnerParameter(eq(CONSTANTS.getApiKey()), anyString());
   }
 }
