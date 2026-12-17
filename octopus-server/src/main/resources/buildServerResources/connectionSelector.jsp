@@ -30,7 +30,8 @@
               data-conn-space="<c:out value='${conn.space}'/>"
               data-conn-space-id="<c:out value='${conn.spaceId}'/>"
               data-conn-oidc-warning="<c:out value='${conn.oidcWarning}'/>"
-              data-conn-oidc-expected-var="<c:out value='${conn.oidcExpectedTokenVariable}'/>"></span>
+              data-conn-oidc-expected-var="<c:out value='${conn.oidcExpectedTokenVariable}'/>"
+              data-conn-oidc-service-account="<c:out value='${conn.oidcServiceAccountId}'/>"></span>
       </c:forEach>
     </span>
     <span class="smallNote">
@@ -55,6 +56,21 @@
           <c:otherwise>feature's</c:otherwise>
         </c:choose>
       token variable name to <code class="octopusExpectedVar"></code>.
+    </span>
+    <span class="octopusOidcWarning octopusOidcJwtFeatureMissing error smallNote" style="display:none;">
+      This connection authenticates with a TeamCity OIDC token, but this build configuration has no
+      enabled "OIDC Token (in build parameters)" build feature. Add one on the
+      <c:choose>
+        <c:when test="${not empty buildFeaturesUrl}"><a href="${buildFeaturesUrl}">Build Features</a></c:when>
+        <c:otherwise>Build Features</c:otherwise>
+      </c:choose>
+      page with the audience <code class="octopusServiceAccountId"></code>, or the build will fail to
+      authenticate.
+    </span>
+    <span class="octopusOidcWarning octopusOidcJwtAudienceMismatch error smallNote" style="display:none;">
+      This connection authenticates with a TeamCity OIDC token, but no "OIDC Token (in build
+      parameters)" build feature has <code class="octopusServiceAccountId"></code> as its only
+      audience. Octopus refuses a token with any other audience, or with more than one.
     </span>
   </td>
 </tr>
@@ -102,13 +118,17 @@
       if (!select) return;
       const missingEl = document.querySelector(".octopusOidcFeatureMissing");
       const mismatchEl = document.querySelector(".octopusOidcTokenMismatch");
+      const jwtMissingEl = document.querySelector(".octopusOidcJwtFeatureMissing");
+      const jwtMismatchEl = document.querySelector(".octopusOidcJwtAudienceMismatch");
       let warning = "none";
       let expectedVar = "";
+      let serviceAccountId = "";
       if (select.value !== "") {
         const meta = getOctopusConnectionMetadataFor(select.value);
         if (meta) {
           warning = meta.getAttribute("data-conn-oidc-warning") || "none";
           expectedVar = meta.getAttribute("data-conn-oidc-expected-var") || "";
+          serviceAccountId = meta.getAttribute("data-conn-oidc-service-account") || "";
         }
       }
       if (missingEl) {
@@ -119,6 +139,19 @@
         const varSpans = mismatchEl.querySelectorAll(".octopusExpectedVar");
         for (let i = 0; i < varSpans.length; i++) {
           varSpans[i].textContent = expectedVar;
+        }
+      }
+      const jwtWarnings = [
+        [jwtMissingEl, "jwt-feature-missing"],
+        [jwtMismatchEl, "jwt-audience-mismatch"]
+      ];
+      for (let i = 0; i < jwtWarnings.length; i++) {
+        const element = jwtWarnings[i][0];
+        if (!element) continue;
+        element.style.display = warning === jwtWarnings[i][1] ? "" : "none";
+        const idSpans = element.querySelectorAll(".octopusServiceAccountId");
+        for (let j = 0; j < idSpans.length; j++) {
+          idSpans[j].textContent = serviceAccountId;
         }
       }
     }

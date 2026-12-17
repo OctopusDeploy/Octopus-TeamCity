@@ -3,6 +3,7 @@
 <%@ taglib prefix="l" tagdir="/WEB-INF/tags/layout" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ page import="octopus.teamcity.server.connection.OctopusOidcConnectorsUiData" %>
+<%@ page import="octopus.teamcity.server.connection.OidcJwtPluginUiData" %>
 
 <%--
   ~ Copyright (c) Octopus Deploy and contributors. All rights reserved.
@@ -23,6 +24,7 @@
 <c:set var="selectedApiKeySource" value="${empty propertiesBean.properties[keys.apiKeySourcePropertyName] ? 'key' : propertiesBean.properties[keys.apiKeySourcePropertyName]}"/>
 <%
   pageContext.setAttribute("oidcConnectors", OctopusOidcConnectorsUiData.availableConnectors(request));
+  pageContext.setAttribute("oidcJwtInstalled", OidcJwtPluginUiData.isInstalled());
 %>
 
 <tr>
@@ -49,6 +51,9 @@
       <props:option value="parameter" selected="${selectedApiKeySource == 'parameter'}">Reference a parameter</props:option>
       <c:if test="${not empty oidcConnectors}">
         <props:option value="oidc" selected="${selectedApiKeySource == 'oidc'}">Use an OIDC token</props:option>
+      </c:if>
+      <c:if test="${oidcJwtInstalled or selectedApiKeySource == 'oidc-jwt'}">
+        <props:option value="oidc-jwt" selected="${selectedApiKeySource == 'oidc-jwt'}">Use a TeamCity OIDC token (JetBrains OIDC JWT plugin)</props:option>
       </c:if>
     </props:selectProperty>
     <span class="smallNote">How this connection supplies credentials to Octopus.</span>
@@ -90,6 +95,18 @@
     </td>
   </tr>
 </c:if>
+<tr class="octopusApiKeyField octopusApiKeySource-oidc-jwt octopusConnectionSetting">
+  <th>Service account id:<l:star/></th>
+  <td>
+    <props:textProperty name="${keys.oidcServiceAccountIdPropertyName}" className="longField"/>
+    <span class="error" id="error_${keys.oidcServiceAccountIdPropertyName}"></span>
+    <span class="smallNote">
+      The id of the Octopus service account. Each build configuration needs an "OIDC Token (in build
+      parameters)" build feature with this id as its only audience. Requires TeamCity 2025.11.1 or
+      later. Spaces cannot be listed for this source; enter the space name.
+    </span>
+  </td>
+</tr>
 <jsp:include page="spacePicker.jsp">
   <jsp:param name="note" value="Space name - optional. If not provided, individual build steps can specify."/>
   <jsp:param name="octopusConnectionId" value="${requestScope.oauthConnectionBean.connectionId}"/>
@@ -103,7 +120,7 @@
       var source = select.value;
       var rows = document.querySelectorAll("tr.octopusApiKeyField");
       for (var i = 0; i < rows.length; i++) {
-        var matches = rows[i].className.indexOf("octopusApiKeySource-" + source) !== -1;
+        var matches = rows[i].classList.contains("octopusApiKeySource-" + source);
         rows[i].style.display = matches ? "table-row" : "none";
       }
     }
