@@ -264,6 +264,21 @@ class SpacesLookupCredentialsTest {
   }
 
   @Test
+  void refusesAConnectionThatUsesATeamCityOidcToken() {
+    final Map<String, String> params = new HashMap<>();
+    params.put(
+        ConnectionPropertyNames.API_KEY_SOURCE, ConnectionPropertyNames.API_KEY_SOURCE_OIDC_JWT);
+    params.put(ConnectionPropertyNames.OIDC_SERVICE_ACCOUNT_ID, "service-account-guid");
+    connection(params);
+
+    assertThat(refusal())
+        .isEqualTo(
+            "Spaces can't be listed for a connection that uses a TeamCity OIDC token, because the"
+                + " token is only issued when a build runs. Enter the space name instead.");
+    assertThat(idTokenRequests).isEmpty();
+  }
+
+  @Test
   void usesTheStoredKeyForABlankSource() throws Exception {
     final Map<String, String> params = new HashMap<>();
     params.put(ConnectionPropertyNames.API_KEY_SOURCE, "");
