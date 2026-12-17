@@ -166,4 +166,77 @@ class OctopusConnectionPropertiesProcessorTest {
     properties.put(ConnectionPropertyNames.API_KEY_PARAMETER, "%%");
     assertThat(invalidKeys(properties)).contains(ConnectionPropertyNames.API_KEY_PARAMETER);
   }
+
+  private static final String SERVICE_ACCOUNT_ID = "b1a6f20f-0ec7-4e9a-938e-db800f945b37";
+  private static final String SERVICE_ACCOUNT_ID_FORMAT_MESSAGE =
+      "Service account id must be the id Octopus shows for the service account, e.g. "
+          + SERVICE_ACCOUNT_ID;
+
+  private Map<String, String> oidcJwtProps(final String serviceAccountId) {
+    final Map<String, String> properties = validProps();
+    properties.remove(ConnectionPropertyNames.API_KEY);
+    properties.put(
+        ConnectionPropertyNames.API_KEY_SOURCE, ConnectionPropertyNames.API_KEY_SOURCE_OIDC_JWT);
+    if (serviceAccountId != null) {
+      properties.put(ConnectionPropertyNames.OIDC_SERVICE_ACCOUNT_ID, serviceAccountId);
+    }
+    return properties;
+  }
+
+  private void assertRejectedAsMalformedServiceAccountId(final String serviceAccountId) {
+    final List<InvalidProperty> errors = processor.process(oidcJwtProps(serviceAccountId));
+    assertThat(errors).hasSize(1);
+    assertThat(errors.get(0).getPropertyName())
+        .isEqualTo(ConnectionPropertyNames.OIDC_SERVICE_ACCOUNT_ID);
+    assertThat(errors.get(0).getInvalidReason()).isEqualTo(SERVICE_ACCOUNT_ID_FORMAT_MESSAGE);
+  }
+
+  @Test
+  void oidcJwtSourceWithAServiceAccountIdIsValid() {
+    assertThat(processor.process(oidcJwtProps(SERVICE_ACCOUNT_ID))).isEmpty();
+  }
+
+  @Test
+  void oidcJwtSourceWithoutAServiceAccountIdIsInvalid() {
+    final List<InvalidProperty> errors = processor.process(oidcJwtProps("   "));
+    assertThat(errors).hasSize(1);
+    assertThat(errors.get(0).getPropertyName())
+        .isEqualTo(ConnectionPropertyNames.OIDC_SERVICE_ACCOUNT_ID);
+    assertThat(errors.get(0).getInvalidReason()).isEqualTo("Service account id must be specified");
+  }
+
+  @Test
+  void oidcJwtSourceWithAnAbsentServiceAccountIdIsInvalid() {
+    assertThat(invalidKeys(oidcJwtProps(null)))
+        .containsExactly(ConnectionPropertyNames.OIDC_SERVICE_ACCOUNT_ID);
+  }
+
+  @Test
+  void oidcJwtSourceRejectsAnUppercaseServiceAccountId() {
+    assertRejectedAsMalformedServiceAccountId(SERVICE_ACCOUNT_ID.toUpperCase());
+  }
+
+  @Test
+  void oidcJwtSourceRejectsABraceWrappedServiceAccountId() {
+    assertRejectedAsMalformedServiceAccountId("{" + SERVICE_ACCOUNT_ID + "}");
+  }
+
+  @Test
+  void oidcJwtSourceRejectsAParameterReference() {
+    assertRejectedAsMalformedServiceAccountId("%octopus.account%");
+  }
+
+  @Test
+  void oidcJwtSourceAcceptsAServiceAccountIdWithSurroundingWhitespace() {
+    assertThat(processor.process(oidcJwtProps("  " + SERVICE_ACCOUNT_ID + " "))).isEmpty();
+  }
+
+  @Test
+  void oidcJwtSourceDoesNotRequireAnApiKeyOrConnector() {
+    final Map<String, String> properties = oidcJwtProps(SERVICE_ACCOUNT_ID);
+    assertThat(properties)
+        .doesNotContainKeys(
+            ConnectionPropertyNames.API_KEY, ConnectionPropertyNames.OIDC_CONNECTION_ID);
+    assertThat(processor.process(properties)).isEmpty();
+  }
 }
