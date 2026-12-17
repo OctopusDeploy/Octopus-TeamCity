@@ -70,6 +70,19 @@ class OidcJwtFeatureMatcherTest {
   }
 
   @Test
+  void theBuildParamIsTrimmed() {
+    assertThat(
+            matchAgainst(Arrays.asList(feature(ACCOUNT, "  env.MY_TOKEN  "))).getTokenParameter())
+        .isEqualTo("env.MY_TOKEN");
+  }
+
+  @Test
+  void aNullAudienceIsAMismatch() {
+    assertThat(matchAgainst(Arrays.asList(feature(null, null))).getOutcome())
+        .isEqualTo(Outcome.AUDIENCE_MISMATCH);
+  }
+
+  @Test
   void surroundingWhitespaceAndBlankLinesAreIgnored() {
     final Match match = matchAgainst(Arrays.asList(feature("\n  " + ACCOUNT + "  \n", null)));
 
