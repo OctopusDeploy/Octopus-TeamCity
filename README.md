@@ -115,16 +115,22 @@ An Octopus connection can supply credentials four ways, chosen by the **API key 
   2025.11.1 or later. This option appears only when that plugin is installed. See
   [Using the JetBrains OIDC JWT plugin](#using-the-jetbrains-oidc-jwt-plugin).
 
-Note: The OIDC token is short-lived (the JWT lifetime defaults to ~10 minutes). The CLI logs in once
-and reuses the session, so a single long-running deploy-with-wait that outlives the token may fail
-when it expires.
+With either OIDC source, the Octopus CLI on the build agent logs in with the token and reads the
+token endpoint address from the Octopus server. On a self-hosted Octopus, if the **Server URI**
+setting (not the connection's Octopus URL) is unset or wrong, that address may be one the build agent
+cannot reach, such as `localhost`. Set **Server URI** to an address the build agent can reach.
+
+Note: The *OIDC Identity Token* connector's token is short-lived (the JWT lifetime defaults to ~10
+minutes). The CLI logs in once and reuses the session; a single long-running deploy-with-wait that
+outlives the token may fail when it expires.
 
 ### Using the JetBrains OIDC JWT plugin
 
 Set the **Service account id** field to the lowercase id Octopus shows for the service account.
 
 Each build configuration that uses the connection needs an enabled **OIDC Token (in build parameters)**
-build feature. Its audience is the service account id and nothing else. Octopus compares the audience
+build feature. Its audience is the service account id and nothing else; replace the feature's default
+audience (the issuer URL) with the service account id. Octopus compares the audience
 to the service account id case-sensitively and refuses a token with more than one audience. The build
 feature can use any build parameter name; the connection reads the name from the feature. A build with
 no matching feature fails with a build problem, and the step form warns before that.
@@ -133,20 +139,19 @@ In Octopus, give the service account an OIDC identity:
 
 - **Issuer:** `<TeamCity root URL>/app/oidc-jwt`, or the Issuer URL if it is overridden in the
   plugin's settings.
-- **Subject:** the build configuration's project path of internal ids, for example
-  `_Root:project31:project32:bt32`. The subject accepts `*` and `?` wildcards, for example
+- **Subject:** the build configuration's path of TeamCity internal project and build configuration
+  ids, for example `_Root:project31:project32:bt32`. The simplest way to find it is to run a build
+  and read the token's `sub` claim. The subject accepts `*` and `?` wildcards, for example
   `*:project32:*`.
 
-Octopus must reach `<issuer>/.well-known/openid-configuration` over HTTPS. On a self-hosted Octopus,
-the **Server URI** setting must be an address the build agent can reach. The Octopus CLI on the agent
-reads the token-exchange address from the server's OpenID discovery document; with no Server URI
-configured, that address is `localhost`.
+Octopus must reach `<issuer>/.well-known/openid-configuration` over HTTPS. The **Server URI**
+requirement under [Connection API key sources](#connection-api-key-sources) applies.
 
 A personal build prefixes every part of the subject with `user<id>_`. Give the service account a
 separate identity for personal builds.
 
-The token lasts for the build timeout plus 10 minutes by default. The deploy-with-wait limit in the
-note above is unchanged; that limit is the lifetime of the Octopus access token.
+The token lasts for the build timeout plus 10 minutes by default. A long-running deploy-with-wait is
+limited instead by the lifetime of the Octopus access token the CLI receives at login.
 
 ## Choosing a space
 
