@@ -83,6 +83,17 @@ public final class TeamCityRest {
             + ")");
   }
 
+  /** The server's version, e.g. {@code 2025.11.1 (build 197398)}. */
+  public String serverVersion() throws Exception {
+    return jsonField(
+        send("GET", "/httpAuth/app/rest/server?fields=version", null, null).body(), "version");
+  }
+
+  /** The server's plugins, as the REST API's JSON list of their names. */
+  public String listPluginNames() throws Exception {
+    return send("GET", "/httpAuth/app/rest/server/plugins?fields=plugin(name)", null, null).body();
+  }
+
   // --- provisioning -------------------------------------------------------
 
   public void createProject(final String id, final String name) throws Exception {

@@ -4,7 +4,8 @@ The e2e suite drives the **real plugin** through real containers with
 [Testcontainers](https://testcontainers.com): one shared stack — a TeamCity server (booted from a
 prepared data directory with the built plugin pre-installed), a TeamCity agent, an **unlicensed**
 Octopus Deploy, and its MSSQL database — is started **once** for the whole suite (see `SharedStack`)
-and reaped at JVM exit. Each test provisions its own Octopus project via the `OctopusProvisioner`
+and reaped at JVM exit. The JetBrains OIDC plugin tests use a second stack on a newer TeamCity; see
+[JetBrains OIDC plugin stack](#jetbrains-oidc-plugin-stack). Each test provisions its own Octopus project via the `OctopusProvisioner`
 DSL, creates a TeamCity project/build with the relevant Octopus step over the REST client
 (`TeamCityRest`), triggers the build, and asserts on what appears in Octopus (via the Octopus Java
 SDK). The `*UiTest` classes additionally drive the connection edit forms in a browser with
@@ -102,6 +103,30 @@ its restoring packages)
 
 `OctopusConnectionOidcSourceUiTest` checks the cross-plugin discovery (the connector appears in our
 form); `OctopusParameterSourcePushE2ETest` covers the `%param%` api-key source end to end.
+
+## JetBrains OIDC plugin stack
+
+The suite has two shared stacks of the same shape:
+
+- `SharedStack.full()` runs TeamCity `2025.03.3`. Every test except the JetBrains OIDC plugin tests
+  uses it, which shows the Octopus plugin still works on TeamCity versions older than `2025.11.1`.
+- `SharedStack.jetBrainsOidc()` runs TeamCity `2025.11.1`, the minimum version of JetBrains'
+  [`oidc-jwt`](https://github.com/JetBrains/teamcity-oidc-jwt) plugin, and installs that plugin
+  beside ours and the teamcity-oidc-plugin. Only the tests of the JetBrains OIDC credential source
+  use it. It starts on first use, so a run that includes none of those tests does not start it.
+
+The prepared data directory was created on an older TeamCity, so `2025.11.1` stops at its licence
+agreement page before upgrading the data directory. Starting the newer stack therefore **accepts the
+TeamCity licence agreement automatically**: it signs in to the maintenance page with the super-user
+token and accepts the agreement, and fails to start if either call is refused.
+
+`JetBrainsOidcPluginFixture` downloads the `oidc-jwt.zip` asset of the latest release on demand and
+caches it by version under the temp dir. For offline runs, or to pin a specific version, point
+`JB_OIDC_PLUGIN_ZIP` at a local zip:
+
+```bash
+JB_OIDC_PLUGIN_ZIP=/path/to/oidc-jwt.zip ./gradlew :e2e:e2eTest
+```
 
 ## Interactive manual testing
 
