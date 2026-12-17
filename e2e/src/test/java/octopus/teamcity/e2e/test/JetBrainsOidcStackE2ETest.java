@@ -16,7 +16,8 @@ class JetBrainsOidcStackE2ETest {
       final TeamCityRest rest = stack.rest();
 
       assertThat(rest.serverVersion()).startsWith("2025.11.1");
-      assertThat(rest.listPluginNames()).contains("oidc-jwt", "Octopus.TeamCity");
+      assertThat(rest.listPluginNames())
+          .contains("oidc-jwt", "teamcity-oidc-plugin", "Octopus.TeamCity");
     }
   }
 }

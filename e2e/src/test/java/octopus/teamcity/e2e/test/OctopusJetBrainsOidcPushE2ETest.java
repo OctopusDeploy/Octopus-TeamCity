@@ -81,7 +81,7 @@ class OctopusJetBrainsOidcPushE2ETest {
                       && PACKAGE_VERSION.equals(resource.getVersion()));
 
       // Every JWT starts with "eyJ", the base64 of its header's opening '{"'.
-      assertThat(log).doesNotContain("eyJ");
+      assertThat(log).contains("--id-token SECRET").doesNotContain("eyJ");
     }
   }
 
