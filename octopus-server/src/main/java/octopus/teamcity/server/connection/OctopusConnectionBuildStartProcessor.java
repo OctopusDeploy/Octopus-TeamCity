@@ -16,6 +16,7 @@
 package octopus.teamcity.server.connection;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -195,10 +196,14 @@ public class OctopusConnectionBuildStartProcessor implements BuildStartContextPr
         connParams.get(CONNECTION_KEYS.getOidcServiceAccountIdPropertyName());
     final String serviceAccountId =
         storedServiceAccountId == null ? "" : storedServiceAccountId.trim();
+    // Without the plugin nothing supplies the token parameter, even if feature descriptors remain.
     final List<Map<String, String>> featureParameters =
-        build.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE).stream()
-            .map(SBuildFeatureDescriptor::getParameters)
-            .collect(Collectors.toList());
+        OidcJwtPluginUiData.isInstalled()
+            ? build.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE)
+                .stream()
+                .map(SBuildFeatureDescriptor::getParameters)
+                .collect(Collectors.toList())
+            : Collections.emptyList();
     final OidcJwtFeatureMatcher.Match match =
         OidcJwtFeatureMatcher.match(serviceAccountId, featureParameters);
 

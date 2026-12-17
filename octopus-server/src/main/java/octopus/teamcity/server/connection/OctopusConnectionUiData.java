@@ -127,7 +127,14 @@ public class OctopusConnectionUiData {
     return result;
   }
 
+  /**
+   * The form reads feature parameters unresolved; an audience that is a parameter reference is only
+   * known at build start, and gets no warning here.
+   */
   private static String oidcJwtWarning(final SBuildType buildType, final String serviceAccountId) {
+    if (!OidcJwtPluginUiData.isInstalled()) {
+      return OidcJwtFeatureMatcher.Outcome.FEATURE_MISSING.attributeValue();
+    }
     final List<Map<String, String>> featureParameters = new ArrayList<>();
     for (final SBuildFeatureDescriptor descriptor :
         buildType.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE)) {
@@ -135,9 +142,19 @@ public class OctopusConnectionUiData {
         featureParameters.add(descriptor.getParameters());
       }
     }
-    return OidcJwtFeatureMatcher.match(serviceAccountId, featureParameters)
-        .getOutcome()
-        .attributeValue();
+    final OidcJwtFeatureMatcher.Outcome outcome =
+        OidcJwtFeatureMatcher.match(serviceAccountId, featureParameters).getOutcome();
+    if (outcome == OidcJwtFeatureMatcher.Outcome.AUDIENCE_MISMATCH
+        && featureParameters.stream().anyMatch(OctopusConnectionUiData::hasReferencedAudience)) {
+      return OidcJwtFeatureMatcher.Outcome.MATCHED.attributeValue();
+    }
+    return outcome.attributeValue();
+  }
+
+  private static boolean hasReferencedAudience(final Map<String, String> featureParameters) {
+    final String audiences =
+        featureParameters.get(ConnectionPropertyNames.OIDC_JWT_FEATURE_AUDIENCES_PARAM);
+    return audiences != null && audiences.contains("%");
   }
 
   private static List<OidcFeatureWarningEvaluator.BuildFeature> collectOidcFeatures(

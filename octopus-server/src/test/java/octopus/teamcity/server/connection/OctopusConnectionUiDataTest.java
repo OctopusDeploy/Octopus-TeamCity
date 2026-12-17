@@ -21,6 +21,7 @@ import jetbrains.buildServer.serverSide.oauth.OAuthConnectionDescriptor;
 import jetbrains.buildServer.users.SUser;
 import jetbrains.buildServer.web.openapi.PluginDescriptor;
 import octopus.teamcity.common.connection.ConnectionPropertyNames;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,6 +40,12 @@ class OctopusConnectionUiDataTest {
   void setUp() {
     // Constructing the bean captures the collaborators into the class's static fields.
     new OctopusConnectionUiData(connectionsManager, projectManager, pluginDescriptor);
+    OidcJwtPluginInstallation.markInstalled();
+  }
+
+  @AfterEach
+  void tearDown() {
+    OidcJwtPluginInstallation.forget();
   }
 
   private OAuthConnectionDescriptor connection(
@@ -322,6 +329,40 @@ class OctopusConnectionUiDataTest {
 
     assertThat(view.get("oidcWarning")).isEqualTo("jwt-audience-mismatch");
     assertThat(view.get("oidcServiceAccountId")).isEqualTo(ACCOUNT);
+  }
+
+  @Test
+  void anOidcJwtConnectionWarnsFeatureMissingWhenThePluginIsNotInstalled() {
+    OidcJwtPluginInstallation.forget();
+    final SBuildType buildType = mock(SBuildType.class);
+    when(buildType.getProject()).thenReturn(mock(SProject.class));
+    final SBuildFeatureDescriptor feature = mock(SBuildFeatureDescriptor.class);
+    final Map<String, String> params = new HashMap<>();
+    params.put(ConnectionPropertyNames.OIDC_JWT_FEATURE_AUDIENCES_PARAM, ACCOUNT);
+    lenient().when(feature.getParameters()).thenReturn(params);
+    lenient().when(feature.getId()).thenReturn("FEATURE_1");
+    lenient().when(buildType.isEnabled("FEATURE_1")).thenReturn(true);
+    lenient()
+        .when(buildType.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE))
+        .thenReturn(Arrays.asList(feature));
+
+    final Map<String, String> view = jwtView(ACCOUNT, buildType);
+
+    assertThat(view.get("oidcWarning")).isEqualTo("jwt-feature-missing");
+  }
+
+  @Test
+  void anOidcJwtConnectionHasNoWarningWhenTheAudienceIsAParameterReference() {
+    final SBuildType buildType = mock(SBuildType.class);
+    when(buildType.getProject()).thenReturn(mock(SProject.class));
+    final SBuildFeatureDescriptor feature =
+        jwtFeature("FEATURE_1", "%octopus.serviceAccountId%", buildType, true);
+    when(buildType.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE))
+        .thenReturn(Arrays.asList(feature));
+
+    final Map<String, String> view = jwtView(ACCOUNT, buildType);
+
+    assertThat(view.get("oidcWarning")).isEqualTo("none");
   }
 
   @Test

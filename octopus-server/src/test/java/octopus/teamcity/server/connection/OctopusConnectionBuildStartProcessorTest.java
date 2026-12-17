@@ -30,6 +30,7 @@ import jetbrains.buildServer.serverSide.SRunningBuild;
 import jetbrains.buildServer.serverSide.oauth.OAuthConnectionDescriptor;
 import octopus.teamcity.common.OctopusConstants;
 import octopus.teamcity.common.connection.ConnectionPropertyNames;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -59,6 +60,12 @@ class OctopusConnectionBuildStartProcessorTest {
     // doReturn bypasses the wildcard Collection<? extends SRunnerContext> type mismatch
     doReturn(Collections.singleton(runnerContext)).when(buildStartContext).getRunnerContexts();
     lenient().when(runnerContext.getType()).thenReturn(OctopusConstants.CREATE_RELEASE_RUNNER_TYPE);
+    OidcJwtPluginInstallation.markInstalled();
+  }
+
+  @AfterEach
+  void tearDown() {
+    OidcJwtPluginInstallation.forget();
   }
 
   /**
@@ -405,7 +412,7 @@ class OctopusConnectionBuildStartProcessorTest {
     if (buildParam != null) {
       params.put(ConnectionPropertyNames.OIDC_JWT_FEATURE_BUILD_PARAM, buildParam);
     }
-    when(feature.getParameters()).thenReturn(params);
+    lenient().when(feature.getParameters()).thenReturn(params);
     return feature;
   }
 
@@ -417,7 +424,8 @@ class OctopusConnectionBuildStartProcessorTest {
     final OAuthConnectionDescriptor connection = oidcJwtConnectionWith(serviceAccountId);
     when(connectionsManager.resolve(project, "CONN_JWT")).thenReturn(Optional.of(connection));
     final List<SBuildFeatureDescriptor> enabledFeatures = Arrays.asList(features);
-    doReturn(enabledFeatures)
+    lenient()
+        .doReturn(enabledFeatures)
         .when(build)
         .getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE);
   }
@@ -493,6 +501,23 @@ class OctopusConnectionBuildStartProcessorTest {
         "Octopus connection 'Octopus Prod' uses a TeamCity OIDC token, but no \"OIDC Token (in"
             + " build parameters)\" build feature has the service account id 'ACCOUNT' as its only"
             + " audience.");
+    verify(runnerContext, never())
+        .addRunnerParameter(eq(CONSTANTS.getOidcIdTokenKey()), anyString());
+    verify(runnerContext, never())
+        .addRunnerParameter(eq(CONSTANTS.getApiKeySourceKey()), anyString());
+  }
+
+  @Test
+  void oidcJwtSourceFailsTheBuildAsFeatureMissingWhenThePluginIsNotInstalled() {
+    givenOidcJwtConnection("ACCOUNT", oidcJwtFeatureWith("ACCOUNT", "env.MY_TOKEN"));
+    OidcJwtPluginInstallation.forget();
+
+    processor.updateParameters(buildStartContext);
+
+    verifyBuildProblem(
+        "octopusOidcJwtFeatureMissing",
+        "Octopus connection 'Octopus Prod' uses a TeamCity OIDC token, but this build has no"
+            + " enabled \"OIDC Token (in build parameters)\" build feature.");
     verify(runnerContext, never())
         .addRunnerParameter(eq(CONSTANTS.getOidcIdTokenKey()), anyString());
     verify(runnerContext, never())
