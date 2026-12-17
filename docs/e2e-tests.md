@@ -1,15 +1,16 @@
 # End-to-end tests
 
 The e2e suite drives the **real plugin** through real containers with
-[Testcontainers](https://testcontainers.com): one shared stack — a TeamCity server (booted from a
-prepared data directory with the built plugin pre-installed), a TeamCity agent, an **unlicensed**
-Octopus Deploy, and its MSSQL database — is started **once** for the whole suite (see `SharedStack`)
-and reaped at JVM exit. The JetBrains OIDC plugin tests use a second stack on a newer TeamCity; see
-[JetBrains OIDC plugin stack](#jetbrains-oidc-plugin-stack). Each test provisions its own Octopus project via the `OctopusProvisioner`
-DSL, creates a TeamCity project/build with the relevant Octopus step over the REST client
-(`TeamCityRest`), triggers the build, and asserts on what appears in Octopus (via the Octopus Java
-SDK). The `*UiTest` classes additionally drive the connection edit forms in a browser with
-Playwright.
+[Testcontainers](https://testcontainers.com). A stack is a TeamCity server (booted from a prepared
+data directory with the built plugin pre-installed), a TeamCity agent, an **unlicensed** Octopus
+Deploy, and its MSSQL database. The suite has two shared stacks (see `SharedStack`): most tests use
+one on TeamCity `2025.03.3`, and the JetBrains OIDC plugin tests use one on TeamCity `2025.11.1`
+(see [JetBrains OIDC plugin stack](#jetbrains-oidc-plugin-stack)). Each stack starts on first use,
+**once** for the whole suite, and is reaped at JVM exit. Each test provisions its own Octopus
+project via the `OctopusProvisioner` DSL, creates a TeamCity project/build with the relevant
+Octopus step over the REST client (`TeamCityRest`), triggers the build, and asserts on what appears
+in Octopus (via the Octopus Java SDK). The `*UiTest` classes additionally drive the connection edit
+forms in a browser with Playwright.
 
 Octopus runs unlicensed, which is its Community Edition, so **no licence is required**. That
 edition's limits, as the running container reports them, are 5 projects, 5 targets, 5 tenants and 1
@@ -119,6 +120,9 @@ The prepared data directory was created on an older TeamCity, so `2025.11.1` sto
 agreement page before upgrading the data directory. Starting the newer stack therefore **accepts the
 TeamCity licence agreement automatically**: it signs in to the maintenance page with the super-user
 token and accepts the agreement, and fails to start if either call is refused.
+
+The newer stack also sets Octopus's server URI to the address the containers use. Octopus advertises
+its OIDC token endpoint at that URI, and the Octopus CLI on the agent posts the build's token there.
 
 `JetBrainsOidcPluginFixture` downloads the `oidc-jwt.zip` asset of the latest release on demand and
 caches it by version under the temp dir. For offline runs, or to pin a specific version, point

@@ -145,8 +145,8 @@ final class GitHubReleaseZip {
   private static String errorBody(final HttpURLConnection connection) {
     try (InputStream error = connection.getErrorStream()) {
       return error == null ? "(no body)" : readUtf8(error);
-    } catch (final IOException e) {
-      return "(unreadable error body: " + e.getMessage() + ")";
+    } catch (final IOException readFailure) {
+      return "(unreadable error body: " + readFailure.getMessage() + ")";
     }
   }
 

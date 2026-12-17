@@ -15,6 +15,8 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import com.google.common.io.ByteStreams;
 import com.google.common.io.Resources;
@@ -100,7 +102,7 @@ public final class OctopusTeamCityStack implements AutoCloseable {
    * unless every call made returns {@code OK}.
    */
   private static final String ACCEPT_LICENCE_SCRIPT =
-      "for attempt in 1 2 3 4 5 6 7 8 9 10; do\n"
+      "for _ in 1 2 3 4 5 6 7 8 9 10; do\n"
           + "  token=$(grep -o 'Super user authentication token: [0-9]*'"
           + " /opt/teamcity/logs/teamcity-server.log 2>/dev/null | tail -1 | grep -o '[0-9]*$')\n"
           + "  [ -n \"$token\" ] && break\n"
@@ -233,10 +235,36 @@ public final class OctopusTeamCityStack implements AutoCloseable {
                 Wait.forHttp("/api").forStatusCode(200).withStartupTimeout(Duration.ofMinutes(10)));
     stack.octopus.start();
     LOG.info("Octopus ready at {}", stack.octopusUrlForHost());
+    if (forJetBrainsOidc) {
+      stack.setOctopusServerUriForContainers();
+    }
 
     stack.startTlsProxy();
     stack.startAgent();
     return stack;
+  }
+
+  /**
+   * Octopus advertises its token endpoint at its server URI, which otherwise defaults to {@code
+   * localhost}. The Octopus CLI on the agent follows that endpoint to exchange an OIDC token.
+   */
+  private void setOctopusServerUriForContainers() throws Exception {
+    final Map<String, String> headers = new LinkedHashMap<>();
+    headers.put("X-Octopus-ApiKey", OCTOPUS_API_KEY);
+    final Http.Response response =
+        Http.send(
+            "PUT",
+            octopusUrlForHost() + "/api/serverconfiguration",
+            headers,
+            "application/json",
+            "{\"Id\":\"serverconfig\",\"ServerUri\":\"" + octopusUrlForContainers() + "\"}");
+    if (response.statusCode() != 200) {
+      throw new IllegalStateException(
+          "Setting the Octopus server URI failed: "
+              + response.statusCode()
+              + ": "
+              + response.body());
+    }
   }
 
   /**

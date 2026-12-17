@@ -65,4 +65,29 @@ class OctopusConnectionOidcSourceUiTest {
           });
     }
   }
+
+  @Test
+  void theOptionIsNotOfferedWithoutTheJetBrainsPlugin() throws Exception {
+    try (final OctopusTeamCityStack stack = SharedStack.full()) {
+      stack.rest().createProject("NoJbOidcUiIT", "No JetBrains OIDC UI IT");
+
+      PlaywrightUi.withLoggedInPage(
+          stack,
+          page -> {
+            page.navigate(
+                stack.tcBaseUrl()
+                    + "/admin/editProject.html?projectId=NoJbOidcUiIT&tab=oauthConnections");
+            page.waitForLoadState(LoadState.NETWORKIDLE);
+            page.click("a:has-text(\"Add Connection\")");
+            page.locator("#typeSelector").waitFor(new Locator.WaitForOptions().setTimeout(30000));
+            page.selectOption("#typeSelector", new SelectOption().setValue("OctopusConnection"));
+
+            final Locator sourceSelect =
+                page.locator("#OAuthConnectionDialog #octopusApiKeySource");
+            sourceSelect.waitFor(new Locator.WaitForOptions().setTimeout(30000));
+            assertThat(sourceSelect.locator("option").count()).isGreaterThan(0);
+            assertThat(sourceSelect.locator("option[value='oidc-jwt']").count()).isZero();
+          });
+    }
+  }
 }
