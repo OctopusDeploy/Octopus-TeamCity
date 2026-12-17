@@ -97,9 +97,9 @@ public final class OctopusTeamCityStack implements AutoCloseable {
   private static final String MAINTENANCE_URL = "http://localhost:" + TC_PORT + "/mnt";
 
   /**
-   * Signs in to the server's maintenance page with the super-user token and accepts the licence
-   * agreement when the server is waiting on it. Prints each call's response and exits non-zero
-   * unless every call made returns {@code OK}.
+   * Signs in to the server's maintenance page with the super-user token, retrying while the page is
+   * not yet serving, and accepts the licence agreement when the server is waiting on it. Prints
+   * each call's response and exits non-zero unless every call made returns {@code OK}.
    */
   private static final String ACCEPT_LICENCE_SCRIPT =
       "for _ in 1 2 3 4 5 6 7 8 9 10; do\n"
@@ -117,9 +117,14 @@ public final class OctopusTeamCityStack implements AutoCloseable {
           + "post() { curl -s -b \"$cookies\" -c \"$cookies\" -H \"X-TC-CSRF-Token: $(csrf)\""
           + " -X POST \"$@\"; }\n"
           + "check() { echo \"$1: $2\"; [ \"$2\" = OK ] || exit 1; }\n"
-          + "check authenticate \"$(post -d \"token=$token\" "
+          + "for _ in 1 2 3 4 5 6 7 8 9 10; do\n"
+          + "  auth=$(post -d \"token=$token\" "
           + MAINTENANCE_URL
-          + "/do/authenticate)\"\n"
+          + "/do/authenticate)\n"
+          + "  [ \"$auth\" = OK ] && break\n"
+          + "  sleep 3\n"
+          + "done\n"
+          + "check authenticate \"$auth\"\n"
           + "if page | grep -q 'Page: license-agreement'; then\n"
           + "  check acceptLicenseAgreement \"$(post "
           + MAINTENANCE_URL
