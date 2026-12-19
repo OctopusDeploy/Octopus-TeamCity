@@ -777,7 +777,8 @@ public final class TeamCityRest {
         JsonParser.parseString(body).getAsJsonObject().getAsJsonArray("problemOccurrence");
     if (occurrences != null) {
       for (final JsonElement occurrence : occurrences) {
-        details.add(occurrence.getAsJsonObject().get("details").getAsString());
+        final JsonElement detail = occurrence.getAsJsonObject().get("details");
+        details.add(detail == null || detail.isJsonNull() ? "" : detail.getAsString());
       }
     }
     return details;

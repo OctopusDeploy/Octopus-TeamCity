@@ -2,6 +2,8 @@ package octopus.teamcity.e2e.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Locale;
+
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.LoadState;
@@ -54,6 +56,9 @@ class OctopusConnectionOidcJwtSourceUiTest {
             final Locator apiKeyRow =
                 page.locator("#OAuthConnectionDialog tr.octopusApiKeySource-key");
 
+            selectSource(page, "key");
+            assertThat(apiKeyRow.isVisible()).isTrue();
+
             selectSource(page, "oidc");
             assertThat(oidcConnector.isVisible()).isTrue();
             assertThat(serviceAccountId.isVisible()).isFalse();
@@ -64,7 +69,7 @@ class OctopusConnectionOidcJwtSourceUiTest {
             assertThat(oidcConnector.isVisible()).isFalse();
 
             page.fill("#OAuthConnectionDialog #octopus_host", "https://octopus.example.com");
-            serviceAccountId.fill(SERVICE_ACCOUNT_ID.toUpperCase());
+            serviceAccountId.fill(SERVICE_ACCOUNT_ID.toUpperCase(Locale.ROOT));
             page.locator("#OAuthConnectionDialog input.submitButton").first().click();
 
             final Locator idError = page.locator("#error_octopus_oidc_service_account_id");

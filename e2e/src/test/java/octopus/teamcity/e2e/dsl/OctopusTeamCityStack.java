@@ -20,6 +20,8 @@ import java.util.Map;
 
 import com.google.common.io.ByteStreams;
 import com.google.common.io.Resources;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.lingala.zip4j.ZipFile;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -256,13 +258,19 @@ public final class OctopusTeamCityStack implements AutoCloseable {
   private void setOctopusServerUriForContainers() throws Exception {
     final Map<String, String> headers = new LinkedHashMap<>();
     headers.put("X-Octopus-ApiKey", OCTOPUS_API_KEY);
+    final String configurationUrl = octopusUrlForHost() + "/api/serverconfiguration";
+    final Http.Response current = Http.send("GET", configurationUrl, headers, null, null);
+    if (current.statusCode() != 200) {
+      throw new IllegalStateException(
+          "Reading the Octopus server configuration failed: "
+              + current.statusCode()
+              + ": "
+              + current.body());
+    }
+    final JsonObject configuration = JsonParser.parseString(current.body()).getAsJsonObject();
+    configuration.addProperty("ServerUri", octopusUrlForContainers());
     final Http.Response response =
-        Http.send(
-            "PUT",
-            octopusUrlForHost() + "/api/serverconfiguration",
-            headers,
-            "application/json",
-            "{\"Id\":\"serverconfig\",\"ServerUri\":\"" + octopusUrlForContainers() + "\"}");
+        Http.send("PUT", configurationUrl, headers, "application/json", configuration.toString());
     if (response.statusCode() != 200) {
       throw new IllegalStateException(
           "Setting the Octopus server URI failed: "
