@@ -19,23 +19,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.util.Arrays;
 
 import jetbrains.buildServer.ExtensionHolder;
 import jetbrains.buildServer.serverSide.BuildFeature;
 import octopus.teamcity.common.connection.ConnectionPropertyNames;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-class OidcJwtPluginUiDataTest {
-
-  @AfterEach
-  void forgetTheBean() throws ReflectiveOperationException {
-    final Field field = OidcJwtPluginUiData.class.getDeclaredField("extensionHolder");
-    field.setAccessible(true);
-    field.set(null, null);
-  }
+class OidcJwtPluginTest {
 
   private static BuildFeature featureOfType(final String type) {
     final BuildFeature feature = mock(BuildFeature.class);
@@ -53,29 +44,25 @@ class OidcJwtPluginUiDataTest {
   void installedWhenTheBuildFeatureTypeIsRegistered() {
     final BuildFeature other = featureOfType("other");
     final BuildFeature jwt = featureOfType(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE);
-    new OidcJwtPluginUiData(holderWith(other, jwt));
 
-    assertThat(OidcJwtPluginUiData.isInstalled()).isTrue();
+    assertThat(OidcJwtPlugin.isInstalled(holderWith(other, jwt))).isTrue();
   }
 
   @Test
   void notInstalledWhenOnlyOtherBuildFeaturesAreRegistered() {
     final BuildFeature other = featureOfType("other");
     final BuildFeature oidcPlugin = featureOfType("oidc-plugin");
-    new OidcJwtPluginUiData(holderWith(other, oidcPlugin));
 
-    assertThat(OidcJwtPluginUiData.isInstalled()).isFalse();
+    assertThat(OidcJwtPlugin.isInstalled(holderWith(other, oidcPlugin))).isFalse();
   }
 
   @Test
   void notInstalledWhenNoBuildFeaturesAreRegistered() {
-    new OidcJwtPluginUiData(holderWith());
-
-    assertThat(OidcJwtPluginUiData.isInstalled()).isFalse();
+    assertThat(OidcJwtPlugin.isInstalled(holderWith())).isFalse();
   }
 
   @Test
-  void notInstalledBeforeTheBeanIsConstructed() {
-    assertThat(OidcJwtPluginUiData.isInstalled()).isFalse();
+  void notInstalledWithoutAnExtensionHolder() {
+    assertThat(OidcJwtPlugin.isInstalled(null)).isFalse();
   }
 }

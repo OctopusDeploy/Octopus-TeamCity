@@ -57,6 +57,11 @@
         </c:choose>
       token variable name to <code class="octopusExpectedVar"></code>.
     </span>
+    <span class="octopusOidcWarning octopusOidcJwtPluginMissing error smallNote" style="display:none;">
+      This connection authenticates with a TeamCity OIDC token, but the JetBrains OIDC JWT plugin is
+      not installed or is disabled on this TeamCity server. Builds that use this connection fail until
+      the plugin is installed and enabled.
+    </span>
     <span class="octopusOidcWarning octopusOidcJwtFeatureMissing error smallNote" style="display:none;">
       This connection authenticates with a TeamCity OIDC token, but this build configuration has no
       enabled "OIDC Token (in build parameters)" build feature. Add one on the
@@ -118,6 +123,7 @@
       if (!select) return;
       const missingEl = document.querySelector(".octopusOidcFeatureMissing");
       const mismatchEl = document.querySelector(".octopusOidcTokenMismatch");
+      const jwtPluginMissingEl = document.querySelector(".octopusOidcJwtPluginMissing");
       const jwtMissingEl = document.querySelector(".octopusOidcJwtFeatureMissing");
       const jwtMismatchEl = document.querySelector(".octopusOidcJwtAudienceMismatch");
       let warning = "none";
@@ -142,18 +148,18 @@
         }
       }
       const jwtWarnings = [
+        [jwtPluginMissingEl, "jwt-plugin-missing"],
         [jwtMissingEl, "jwt-feature-missing"],
         [jwtMismatchEl, "jwt-audience-mismatch"]
       ];
-      for (let i = 0; i < jwtWarnings.length; i++) {
-        const element = jwtWarnings[i][0];
-        if (!element) continue;
-        element.style.display = warning === jwtWarnings[i][1] ? "" : "none";
-        const idSpans = element.querySelectorAll(".octopusServiceAccountId");
-        for (let j = 0; j < idSpans.length; j++) {
-          idSpans[j].textContent = serviceAccountId;
-        }
-      }
+      jwtWarnings.forEach(function (jwtWarning) {
+        const element = jwtWarning[0];
+        if (!element) return;
+        element.style.display = warning === jwtWarning[1] ? "" : "none";
+        element.querySelectorAll(".octopusServiceAccountId").forEach(function (idSpan) {
+          idSpan.textContent = serviceAccountId;
+        });
+      });
     }
 
     $j(document).ready(function () {

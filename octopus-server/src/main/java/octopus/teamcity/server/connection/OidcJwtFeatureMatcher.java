@@ -33,9 +33,14 @@ import octopus.teamcity.common.connection.ConnectionPropertyNames;
  */
 public final class OidcJwtFeatureMatcher {
 
-  /** The result of matching; {@link #attributeValue()} is the DOM data-attribute form. */
+  /**
+   * The result of matching; {@link #attributeValue()} is the DOM data-attribute form. {@link
+   * #match} never returns {@code PLUGIN_MISSING}: callers report it when {@link OidcJwtPlugin}
+   * finds no plugin, before matching.
+   */
   public enum Outcome {
     MATCHED("none"),
+    PLUGIN_MISSING("jwt-plugin-missing"),
     FEATURE_MISSING("jwt-feature-missing"),
     AUDIENCE_MISMATCH("jwt-audience-mismatch");
 

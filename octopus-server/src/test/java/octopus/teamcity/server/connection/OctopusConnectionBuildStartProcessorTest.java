@@ -8,9 +8,9 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -21,6 +21,7 @@ import java.util.Optional;
 
 import jetbrains.buildServer.BuildProblemData;
 import jetbrains.buildServer.ExtensionHolder;
+import jetbrains.buildServer.serverSide.BuildFeature;
 import jetbrains.buildServer.serverSide.BuildStartContext;
 import jetbrains.buildServer.serverSide.SBuildFeatureDescriptor;
 import jetbrains.buildServer.serverSide.SBuildType;
@@ -30,7 +31,6 @@ import jetbrains.buildServer.serverSide.SRunningBuild;
 import jetbrains.buildServer.serverSide.oauth.OAuthConnectionDescriptor;
 import octopus.teamcity.common.OctopusConstants;
 import octopus.teamcity.common.connection.ConnectionPropertyNames;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -60,12 +60,12 @@ class OctopusConnectionBuildStartProcessorTest {
     // doReturn bypasses the wildcard Collection<? extends SRunnerContext> type mismatch
     doReturn(Collections.singleton(runnerContext)).when(buildStartContext).getRunnerContexts();
     lenient().when(runnerContext.getType()).thenReturn(OctopusConstants.CREATE_RELEASE_RUNNER_TYPE);
-    OidcJwtPluginInstallation.markInstalled();
-  }
-
-  @AfterEach
-  void tearDown() {
-    OidcJwtPluginInstallation.forget();
+    final BuildFeature jetBrainsOidcFeature = mock(BuildFeature.class, withSettings().lenient());
+    when(jetBrainsOidcFeature.getType())
+        .thenReturn(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE);
+    lenient()
+        .when(extensionHolder.getExtensions(BuildFeature.class))
+        .thenReturn(Collections.singletonList(jetBrainsOidcFeature));
   }
 
   /**
@@ -508,35 +508,20 @@ class OctopusConnectionBuildStartProcessorTest {
   }
 
   @Test
-  void oidcJwtSourceFailsTheBuildAsFeatureMissingWhenThePluginIsNotInstalled() {
+  void oidcJwtSourceFailsTheBuildAsPluginMissingWhenThePluginIsNotInstalled() {
     givenOidcJwtConnection("ACCOUNT", oidcJwtFeatureWith("ACCOUNT", "env.MY_TOKEN"));
-    OidcJwtPluginInstallation.forget();
+    when(extensionHolder.getExtensions(BuildFeature.class)).thenReturn(Collections.emptyList());
 
     processor.updateParameters(buildStartContext);
 
     verifyBuildProblem(
-        "octopusOidcJwtFeatureMissing",
-        "Octopus connection 'Octopus Prod' uses a TeamCity OIDC token, but this build has no"
-            + " enabled \"OIDC Token (in build parameters)\" build feature.");
+        "octopusOidcJwtPluginMissing",
+        "Octopus connection 'Octopus Prod' uses a TeamCity OIDC token, but the JetBrains OIDC JWT"
+            + " plugin is not installed or is disabled on this TeamCity server.");
     verify(runnerContext, never())
         .addRunnerParameter(eq(CONSTANTS.getOidcIdTokenKey()), anyString());
     verify(runnerContext, never())
         .addRunnerParameter(eq(CONSTANTS.getApiKeySourceKey()), anyString());
-  }
-
-  @Test
-  void oidcJwtSourceIgnoresADisabledFeature() {
-    // getBuildFeaturesOfType returns only the enabled features, so a disabled one is absent.
-    givenOidcJwtConnection("ACCOUNT");
-
-    processor.updateParameters(buildStartContext);
-
-    verify(build, times(1)).addBuildProblem(any(BuildProblemData.class));
-    verify(build)
-        .addBuildProblem(
-            argThat(
-                (BuildProblemData problem) ->
-                    "octopusOidcJwtFeatureMissing".equals(problem.getIdentity())));
   }
 
   @Test

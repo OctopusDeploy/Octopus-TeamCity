@@ -332,7 +332,7 @@ class OctopusConnectionUiDataTest {
   }
 
   @Test
-  void anOidcJwtConnectionWarnsFeatureMissingWhenThePluginIsNotInstalled() {
+  void anOidcJwtConnectionWarnsPluginMissingWhenThePluginIsNotInstalled() {
     OidcJwtPluginInstallation.forget();
     final SBuildType buildType = mock(SBuildType.class);
     when(buildType.getProject()).thenReturn(mock(SProject.class));
@@ -348,7 +348,7 @@ class OctopusConnectionUiDataTest {
 
     final Map<String, String> view = jwtView(ACCOUNT, buildType);
 
-    assertThat(view.get("oidcWarning")).isEqualTo("jwt-feature-missing");
+    assertThat(view.get("oidcWarning")).isEqualTo("jwt-plugin-missing");
   }
 
   @Test

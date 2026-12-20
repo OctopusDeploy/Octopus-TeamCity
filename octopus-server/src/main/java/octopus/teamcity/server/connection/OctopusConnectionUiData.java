@@ -133,7 +133,7 @@ public class OctopusConnectionUiData {
    */
   private static String oidcJwtWarning(final SBuildType buildType, final String serviceAccountId) {
     if (!OidcJwtPluginUiData.isInstalled()) {
-      return OidcJwtFeatureMatcher.Outcome.FEATURE_MISSING.attributeValue();
+      return OidcJwtFeatureMatcher.Outcome.PLUGIN_MISSING.attributeValue();
     }
     final List<Map<String, String>> featureParameters = new ArrayList<>();
     for (final SBuildFeatureDescriptor descriptor :

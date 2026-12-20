@@ -16,13 +16,10 @@
 package octopus.teamcity.server.connection;
 
 import jetbrains.buildServer.ExtensionHolder;
-import jetbrains.buildServer.serverSide.BuildFeature;
-import octopus.teamcity.common.connection.ConnectionPropertyNames;
 
 /**
- * Tells the connection edit form whether the JetBrains OIDC JWT plugin is installed, by looking for
- * its {@value ConnectionPropertyNames#OIDC_JWT_BUILD_FEATURE_TYPE} build feature among the
- * registered extensions. Follows the {@link OctopusConnectionUiData} static-accessor pattern.
+ * Tells the JSPs whether the JetBrains OIDC JWT plugin is installed. Follows the {@link
+ * OctopusConnectionUiData} static-accessor pattern.
  */
 public class OidcJwtPluginUiData {
   private static volatile ExtensionHolder extensionHolder;
@@ -34,15 +31,6 @@ public class OidcJwtPluginUiData {
   }
 
   public static boolean isInstalled() {
-    final ExtensionHolder holder = extensionHolder;
-    if (holder == null) {
-      return false;
-    }
-    for (final BuildFeature feature : holder.getExtensions(BuildFeature.class)) {
-      if (ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE.equals(feature.getType())) {
-        return true;
-      }
-    }
-    return false;
+    return OidcJwtPlugin.isInstalled(extensionHolder);
   }
 }

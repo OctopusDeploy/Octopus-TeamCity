@@ -16,7 +16,6 @@
 package octopus.teamcity.server.connection;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -57,10 +56,12 @@ public class OctopusConnectionBuildStartProcessor implements BuildStartContextPr
               OctopusConstants.METADATA_RUNNER_TYPE));
 
   private final Logger logger = Loggers.SERVER;
+  private final ExtensionHolder extensionHolder;
   private final OctopusConnectionsManager connectionsManager;
 
   public OctopusConnectionBuildStartProcessor(
       final ExtensionHolder extensionHolder, final OctopusConnectionsManager connectionsManager) {
+    this.extensionHolder = extensionHolder;
     this.connectionsManager = connectionsManager;
     extensionHolder.registerExtension(
         BuildStartContextProcessor.class, this.getClass().getName(), this);
@@ -196,19 +197,25 @@ public class OctopusConnectionBuildStartProcessor implements BuildStartContextPr
         connParams.get(CONNECTION_KEYS.getOidcServiceAccountIdPropertyName());
     final String serviceAccountId =
         storedServiceAccountId == null ? "" : storedServiceAccountId.trim();
+    final String connectionDescription =
+        "Octopus connection '" + connectionName + "' uses a TeamCity OIDC token, but ";
     // Without the plugin nothing supplies the token parameter, even if feature descriptors remain.
+    if (!OidcJwtPlugin.isInstalled(extensionHolder)) {
+      failBuild(
+          build,
+          "octopusOidcJwtPluginMissing",
+          connectionDescription
+              + "the JetBrains OIDC JWT plugin is not installed or is disabled on this TeamCity"
+              + " server.");
+      return;
+    }
     final List<Map<String, String>> featureParameters =
-        OidcJwtPluginUiData.isInstalled()
-            ? build.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE)
-                .stream()
-                .map(SBuildFeatureDescriptor::getParameters)
-                .collect(Collectors.toList())
-            : Collections.emptyList();
+        build.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE).stream()
+            .map(SBuildFeatureDescriptor::getParameters)
+            .collect(Collectors.toList());
     final OidcJwtFeatureMatcher.Match match =
         OidcJwtFeatureMatcher.match(serviceAccountId, featureParameters);
 
-    final String connectionDescription =
-        "Octopus connection '" + connectionName + "' uses a TeamCity OIDC token, but ";
     switch (match.getOutcome()) {
       case FEATURE_MISSING:
         failBuild(
@@ -226,12 +233,15 @@ public class OctopusConnectionBuildStartProcessor implements BuildStartContextPr
                 + serviceAccountId
                 + "' as its only audience.");
         return;
-      default:
+      case MATCHED:
         runner.addRunnerParameter(
             CONSTANTS.getApiKeySourceKey(), ConnectionPropertyNames.API_KEY_SOURCE_OIDC);
         runner.addRunnerParameter(CONSTANTS.getOidcServiceAccountIdKey(), serviceAccountId);
         runner.addRunnerParameter(
             CONSTANTS.getOidcIdTokenKey(), "%" + match.getTokenParameter() + "%");
+        return;
+      default:
+        throw new IllegalStateException("Unexpected match outcome " + match.getOutcome());
     }
   }
 

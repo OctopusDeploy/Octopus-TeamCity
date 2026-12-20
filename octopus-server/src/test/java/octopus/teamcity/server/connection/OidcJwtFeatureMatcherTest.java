@@ -134,6 +134,7 @@ class OidcJwtFeatureMatcherTest {
   @Test
   void attributeValuesAreTheDomForms() {
     assertThat(Outcome.MATCHED.attributeValue()).isEqualTo("none");
+    assertThat(Outcome.PLUGIN_MISSING.attributeValue()).isEqualTo("jwt-plugin-missing");
     assertThat(Outcome.FEATURE_MISSING.attributeValue()).isEqualTo("jwt-feature-missing");
     assertThat(Outcome.AUDIENCE_MISMATCH.attributeValue()).isEqualTo("jwt-audience-mismatch");
   }
