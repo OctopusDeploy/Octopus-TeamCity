@@ -51,6 +51,8 @@ import org.jetbrains.annotations.Nullable;
  *       to the connection's URL, and an API key parameter's value may be a password the caller
  *       cannot read, but a caller who can edit and run a build can already send either credential
  *       anywhere from a build step.
+ *   <li>A connection that uses a TeamCity OIDC token (from the JetBrains OIDC plugin) cannot list
+ *       spaces; that token is issued only to a running build.
  * </ul>
  */
 class SpacesLookupCredentials {
@@ -124,6 +126,11 @@ class SpacesLookupCredentials {
           serverUrl,
           OctopusAuth.accessToken(
               oidcAccessTokens.accessToken(params, project, buildType, serverUrl)));
+    }
+    if (ConnectionPropertyNames.API_KEY_SOURCE_OIDC_JWT.equals(source)) {
+      throw new CredentialsUnavailableException(
+          "Spaces can't be listed for a connection that uses a TeamCity OIDC token, because the"
+              + " token is only issued when a build runs. Enter the space name instead.");
     }
     return new Credentials(
         serverUrl, OctopusAuth.apiKey(params.get(ConnectionPropertyNames.API_KEY)));

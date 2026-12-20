@@ -101,7 +101,7 @@ See [docs/e2e-tests.md](docs/e2e-tests.md) for prerequisites, the `TEAMCITY_PLUG
 
 ## Connection API key sources
 
-An Octopus connection can supply credentials three ways, chosen by the **API key source** field:
+An Octopus connection can supply credentials four ways, chosen by the **API key source** field:
 
 - **Enter an API key** (default) — a stored secret API key, as before.
 - **Reference a parameter** — a single parameter reference such as `%octopus.apikey%`. Keep the
@@ -110,10 +110,48 @@ An Octopus connection can supply credentials three ways, chosen by the **API key
   is installed, you can reference an *OIDC Identity Token* connector. The connector's audience is the 
   Octopus service account id; the token is taken from the connector's token variable (default `%jwt.token%`). 
   This option appears only when an OIDC connector exists in the project.
+- **Use a TeamCity OIDC token (JetBrains OIDC JWT plugin)** — Uses a token from the
+  [JetBrains OIDC JWT plugin](https://github.com/JetBrains/teamcity-oidc-jwt). Requires TeamCity
+  2025.11.1 or later. This option appears only when that plugin is installed. See
+  [Using the JetBrains OIDC JWT plugin](#using-the-jetbrains-oidc-jwt-plugin).
 
-Note: The OIDC token is short-lived (the JWT lifetime defaults to ~10 minutes). The CLI logs in once
-and reuses the session, so a single long-running deploy-with-wait that outlives the token may fail
-when it expires.
+With either OIDC source, the Octopus CLI on the build agent logs in with the token and reads the
+token endpoint address from the Octopus server. On a self-hosted Octopus, if the **Server URI**
+setting (not the connection's Octopus URL) is unset or wrong, that address may be one the build agent
+cannot reach, such as `localhost`. Set **Server URI** to an address the build agent can reach.
+
+Note: The *OIDC Identity Token* connector's token is short-lived (the JWT lifetime defaults to ~10
+minutes). The CLI logs in once and reuses the session; a single long-running deploy-with-wait that
+outlives the token may fail when it expires.
+
+### Using the JetBrains OIDC JWT plugin
+
+Set the **Service account id** field to the lowercase id Octopus shows for the service account.
+
+Each build configuration that uses the connection needs an enabled **OIDC Token (in build parameters)**
+build feature. Its audience is the service account id and nothing else; replace the feature's default
+audience (the issuer URL) with the service account id. Octopus compares the audience
+to the service account id case-sensitively and refuses a token with more than one audience. The build
+feature can use any build parameter name; the connection reads the name from the feature. A build with
+no matching feature fails with a build problem, and the step form warns before that.
+
+In Octopus, give the service account an OIDC identity:
+
+- **Issuer:** `<TeamCity root URL>/app/oidc-jwt`, or the Issuer URL if it is overridden in the
+  plugin's settings.
+- **Subject:** the build configuration's path of TeamCity internal project and build configuration
+  ids, for example `_Root:project31:project32:bt32`. The simplest way to find it is to run a build
+  and read the token's `sub` claim. The subject accepts `*` and `?` wildcards, for example
+  `*:project32:*`.
+
+Octopus must reach `<issuer>/.well-known/openid-configuration` over HTTPS. The **Server URI**
+requirement under [Connection API key sources](#connection-api-key-sources) applies.
+
+A personal build prefixes every part of the subject with `user<id>_`. Give the service account a
+separate identity for personal builds.
+
+The token lasts for the build timeout plus 10 minutes by default. A long-running deploy-with-wait is
+limited instead by the lifetime of the Octopus access token the CLI receives at login.
 
 ## Choosing a space
 
@@ -125,7 +163,10 @@ stored as the name.
 Suggestions come from a saved connection. A step that enters its own URL and API key, or a
 connection with unsaved changes, gets none; type the space name instead.
 
-Listing spaces for a connection that uses an OIDC token needs:
+A connection that uses a TeamCity OIDC token from the JetBrains OIDC JWT plugin gets no suggestions;
+type the space name. That plugin issues tokens only for a running build.
+
+Listing spaces for a connection that uses an *OIDC Identity Token* connector needs:
 
 - [TeamCity OIDC plugin](https://github.com/OctopusDeploy/teamcity-oidc-plugin) **0.0.1732 or later**,
   which can issue tokens outside a build.

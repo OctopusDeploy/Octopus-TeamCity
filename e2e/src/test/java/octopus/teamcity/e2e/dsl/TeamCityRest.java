@@ -2,11 +2,17 @@ package octopus.teamcity.e2e.dsl;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 
 /**
  * Minimal TeamCity REST client for the integration tests. Stateless (no cookies) + Basic auth via
@@ -81,6 +87,24 @@ public final class TeamCityRest {
             + " (last status "
             + lastStatus
             + ")");
+  }
+
+  /** The server's version, e.g. {@code 2025.11.1 (build 197398)}. */
+  public String serverVersion() throws Exception {
+    return jsonField(
+        send("GET", "/httpAuth/app/rest/server?fields=version", null, null).body(), "version");
+  }
+
+  /** The names of the server's plugins. */
+  public List<String> listPluginNames() throws Exception {
+    final String body =
+        send("GET", "/httpAuth/app/rest/server/plugins?fields=plugin(name)", null, null).body();
+    final List<String> names = new ArrayList<>();
+    final Matcher nameMatcher = Pattern.compile("\"name\"\\s*:\\s*\"([^\"]+)\"").matcher(body);
+    while (nameMatcher.find()) {
+      names.add(nameMatcher.group(1));
+    }
+    return names;
   }
 
   // --- provisioning -------------------------------------------------------
@@ -186,6 +210,80 @@ public final class TeamCityRest {
   }
 
   /**
+   * Creates an Octopus connection that authenticates with the token of the JetBrains {@code
+   * oidc-jwt} plugin's build feature whose audience is {@code serviceAccountId}.
+   */
+  public String createOctopusConnectionWithOidcJwt(
+      final String projectId,
+      final String displayName,
+      final String octopusUrl,
+      final String serviceAccountId,
+      final String space)
+      throws Exception {
+    final String json =
+        createOauthProviderJson(
+            createProp("providerType", "OctopusConnection"),
+            createProp("displayName", displayName),
+            createProp("octopus_host", octopusUrl),
+            createProp("octopus_apikey_source", "oidc-jwt"),
+            createProp("octopus_oidc_service_account_id", serviceAccountId),
+            createProp("octopus_space_name", space));
+    final Http.Response resp =
+        send(
+            "POST",
+            "/httpAuth/app/rest/projects/" + projectId + "/projectFeatures",
+            "application/json",
+            json);
+    return jsonField(resp.body(), "id");
+  }
+
+  /**
+   * Adds the JetBrains {@code oidc-jwt} plugin's "OIDC Token (in build parameters)" build feature;
+   * returns the generated feature id.
+   */
+  public String addJetBrainsOidcFeature(
+      final String buildTypeId, final String audiences, final String buildParam) throws Exception {
+    final String json =
+        "{\"type\":\"oidcTokenInParams\",\"properties\":{\"property\":["
+            + createProp("audiences", audiences)
+            + ","
+            + createProp("buildParam", buildParam)
+            + "]}}";
+    final Http.Response resp =
+        send(
+            "POST",
+            "/httpAuth/app/rest/buildTypes/" + buildTypeId + "/features",
+            "application/json",
+            json);
+    return jsonField(resp.body(), "id");
+  }
+
+  /** Disables a build feature, as unticking it on the Build Features page would. */
+  public void disableBuildFeature(final String buildTypeId, final String featureId)
+      throws Exception {
+    final String path =
+        "/httpAuth/app/rest/buildTypes/" + buildTypeId + "/features/" + featureId + "/disabled";
+    // This endpoint answers in plain text, so it refuses the JSON Accept header send() uses.
+    final Http.Response resp = request("PUT", baseUrl + path, "text/plain", "text/plain", "true");
+    if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+      throw new IllegalStateException(
+          "PUT " + path + " -> " + resp.statusCode() + ": " + resp.body());
+    }
+  }
+
+  /** The project's internal id, which tokens use in their subject. */
+  public String projectInternalId(final String projectId) throws Exception {
+    return jsonField(
+        send(
+                "GET",
+                "/httpAuth/app/rest/projects/id:" + projectId + "?fields=internalId",
+                null,
+                null)
+            .body(),
+        "internalId");
+  }
+
+  /**
    * Creates an OIDC Identity Token connection (the teamcity-oidc-plugin's {@code
    * oidc-identity-token} provider). Our Octopus connection form lists these as OIDC connectors.
    * Returns the generated connection id.
@@ -218,15 +316,7 @@ public final class TeamCityRest {
    * subject settings.
    */
   public String oidcSubject(final String projectId, final String buildTypeId) throws Exception {
-    final String projectInternalId =
-        jsonField(
-            send(
-                    "GET",
-                    "/httpAuth/app/rest/projects/id:" + projectId + "?fields=internalId",
-                    null,
-                    null)
-                .body(),
-            "internalId");
+    final String projectInternalId = projectInternalId(projectId);
     final String buildTypeInternalId =
         jsonField(
             send(
@@ -644,15 +734,17 @@ public final class TeamCityRest {
   public String waitForBuildFinished(final String buildId, final Duration timeout)
       throws Exception {
     final long deadline = System.currentTimeMillis() + timeout.toMillis();
+    String body = "";
     while (System.currentTimeMillis() < deadline) {
-      final String body = send("GET", "/httpAuth/app/rest/builds/id:" + buildId, null, null).body();
+      body = send("GET", "/httpAuth/app/rest/builds/id:" + buildId, null, null).body();
       if (body.contains("\"state\":\"finished\"")) {
         final Matcher m = Pattern.compile("\"status\"\\s*:\\s*\"([A-Z]+)\"").matcher(body);
         return m.find() ? m.group(1) : "UNKNOWN";
       }
       TimeUnit.SECONDS.sleep(5);
     }
-    throw new IllegalStateException("Build " + buildId + " did not finish within " + timeout);
+    throw new IllegalStateException(
+        "Build " + buildId + " did not finish within " + timeout + ". Last state: " + body);
   }
 
   /** Lists a build's hidden artifacts (those under {@code .teamcity}) at the given path. */
@@ -667,6 +759,29 @@ public final class TeamCityRest {
             null,
             null)
         .body();
+  }
+
+  /** The details of each problem a build reported. */
+  public List<String> buildProblemDetails(final String buildId) throws Exception {
+    final String body =
+        send(
+                "GET",
+                "/httpAuth/app/rest/problemOccurrences?locator=build:(id:"
+                    + buildId
+                    + ")&fields=problemOccurrence(details)",
+                null,
+                null)
+            .body();
+    final List<String> details = new ArrayList<>();
+    final JsonArray occurrences =
+        JsonParser.parseString(body).getAsJsonObject().getAsJsonArray("problemOccurrence");
+    if (occurrences != null) {
+      for (final JsonElement occurrence : occurrences) {
+        final JsonElement detail = occurrence.getAsJsonObject().get("details");
+        details.add(detail == null || detail.isJsonNull() ? "" : detail.getAsString());
+      }
+    }
+    return details;
   }
 
   public String downloadBuildLog(final String buildId) throws Exception {

@@ -30,11 +30,13 @@ public class ConnectionPropertyNames {
   public static final String API_KEY_SOURCE = "octopus_apikey_source";
   public static final String API_KEY_PARAMETER = "octopus_apikey_parameter";
   public static final String OIDC_CONNECTION_ID = "octopus_oidc_connection_id";
+  public static final String OIDC_SERVICE_ACCOUNT_ID = "octopus_oidc_service_account_id";
 
   // Source values (shared between the server build-start processor and the agent).
   public static final String API_KEY_SOURCE_KEY = "key";
   public static final String API_KEY_SOURCE_PARAMETER = "parameter";
   public static final String API_KEY_SOURCE_OIDC = "oidc";
+  public static final String API_KEY_SOURCE_OIDC_JWT = "oidc-jwt";
 
   // The teamcity-oidc-plugin's OIDC connector, referenced by stable strings so this plugin
   // needs no compile-time dependency on it.
@@ -48,6 +50,14 @@ public class ConnectionPropertyNames {
   // Its optional "connection_id" param references an oidc-identity-token OAuth connection.
   public static final String OIDC_BUILD_FEATURE_TYPE = "oidc-plugin";
   public static final String OIDC_BUILD_FEATURE_CONNECTION_ID_PARAM = "connection_id";
+
+  // The JetBrains oidc-jwt plugin's build feature, referenced by stable strings so this plugin
+  // needs no compile-time dependency on it. Its "audiences" param is a newline-separated list; its
+  // "buildParam" param names the build parameter that receives the token.
+  public static final String OIDC_JWT_BUILD_FEATURE_TYPE = "oidcTokenInParams";
+  public static final String OIDC_JWT_FEATURE_AUDIENCES_PARAM = "audiences";
+  public static final String OIDC_JWT_FEATURE_BUILD_PARAM = "buildParam";
+  public static final String OIDC_JWT_DEFAULT_BUILD_PARAM = "env.TEAMCITY_BUILD_OIDC_TOKEN";
 
   public ConnectionPropertyNames() {}
 
@@ -81,5 +91,9 @@ public class ConnectionPropertyNames {
 
   public String getOidcConnectionIdPropertyName() {
     return OIDC_CONNECTION_ID;
+  }
+
+  public String getOidcServiceAccountIdPropertyName() {
+    return OIDC_SERVICE_ACCOUNT_ID;
   }
 }
