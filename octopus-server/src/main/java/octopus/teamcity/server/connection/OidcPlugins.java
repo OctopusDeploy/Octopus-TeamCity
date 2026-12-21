@@ -21,19 +21,30 @@ import octopus.teamcity.common.connection.ConnectionPropertyNames;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Detects the JetBrains OIDC JWT plugin by its {@value
- * ConnectionPropertyNames#OIDC_JWT_BUILD_FEATURE_TYPE} build feature among the registered
- * extensions. A plugin that is not installed, or is disabled, registers no such feature.
+ * Detects the OIDC plugins that issue the tokens Octopus connections use, each by its build feature
+ * among the registered extensions. A plugin that is not installed, or is disabled, registers no
+ * build feature.
  */
-final class OidcJwtPlugin {
-  private OidcJwtPlugin() {}
+final class OidcPlugins {
+  private OidcPlugins() {}
 
-  static boolean isInstalled(@Nullable final ExtensionHolder extensionHolder) {
+  /** The Octopus teamcity-oidc-plugin, behind the {@code oidc} credential source. */
+  static boolean isOctopusOidcInstalled(@Nullable final ExtensionHolder extensionHolder) {
+    return hasBuildFeature(extensionHolder, ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE);
+  }
+
+  /** The JetBrains OIDC JWT plugin, behind the {@code oidc-jwt} credential source. */
+  static boolean isJetBrainsOidcJwtInstalled(@Nullable final ExtensionHolder extensionHolder) {
+    return hasBuildFeature(extensionHolder, ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE);
+  }
+
+  private static boolean hasBuildFeature(
+      @Nullable final ExtensionHolder extensionHolder, final String featureType) {
     if (extensionHolder == null) {
       return false;
     }
     for (final BuildFeature feature : extensionHolder.getExtensions(BuildFeature.class)) {
-      if (ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE.equals(feature.getType())) {
+      if (featureType.equals(feature.getType())) {
         return true;
       }
     }

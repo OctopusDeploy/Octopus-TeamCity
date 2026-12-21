@@ -102,11 +102,13 @@ public class OctopusConnectionUiData {
             params.getOrDefault(CONNECTION_KEYS.getOidcConnectionIdPropertyName(), "");
         connectorTokenVariable = connectorTokenVariable(project, oidcConnectionId);
         warning =
-            OidcFeatureWarningEvaluator.evaluate(
-                apiKeySource,
-                oidcConnectionId,
-                connectorTokenVariable,
-                collectOidcFeatures(buildType));
+            OidcPluginsUiData.isOctopusOidcInstalled()
+                ? OidcFeatureWarningEvaluator.evaluate(
+                    apiKeySource,
+                    oidcConnectionId,
+                    connectorTokenVariable,
+                    collectOidcFeatures(buildType))
+                : OidcFeatureWarningEvaluator.Warning.PLUGIN_MISSING;
       }
       String warningValue = warning.attributeValue();
       String serviceAccountId = "";
@@ -132,7 +134,7 @@ public class OctopusConnectionUiData {
    * known at build start, and gets no warning here.
    */
   private static String oidcJwtWarning(final SBuildType buildType, final String serviceAccountId) {
-    if (!OidcJwtPluginUiData.isInstalled()) {
+    if (!OidcPluginsUiData.isJetBrainsOidcJwtInstalled()) {
       return OidcJwtFeatureMatcher.Outcome.PLUGIN_MISSING.attributeValue();
     }
     final List<Map<String, String>> featureParameters = new ArrayList<>();
@@ -162,12 +164,10 @@ public class OctopusConnectionUiData {
     final List<OidcFeatureWarningEvaluator.BuildFeature> features = new ArrayList<>();
     for (final SBuildFeatureDescriptor descriptor :
         buildType.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE)) {
-      final Map<String, String> params = descriptor.getParameters();
-      features.add(
-          new OidcFeatureWarningEvaluator.BuildFeature(
-              params.getOrDefault(
-                  ConnectionPropertyNames.OIDC_BUILD_FEATURE_CONNECTION_ID_PARAM, ""),
-              params.getOrDefault(ConnectionPropertyNames.OIDC_CONNECTOR_TOKEN_VARIABLE_NAME, "")));
+      if (buildType.isEnabled(descriptor.getId())) {
+        features.add(
+            OidcFeatureWarningEvaluator.BuildFeature.fromParameters(descriptor.getParameters()));
+      }
     }
     return features;
   }

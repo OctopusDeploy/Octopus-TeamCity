@@ -111,7 +111,12 @@ public class OctopusConnectionBuildStartProcessor implements BuildStartContextPr
         final String reference = connParams.get(CONNECTION_KEYS.getApiKeyParameterPropertyName());
         setIfPresent(runner, CONSTANTS.getApiKey(), reference == null ? null : reference.trim());
       } else if (ConnectionPropertyNames.API_KEY_SOURCE_OIDC.equals(source)) {
-        injectOidcCredentials(buildStartContext.getBuild(), runner, project, connParams);
+        injectOidcCredentials(
+            buildStartContext.getBuild(),
+            runner,
+            project,
+            resolved.get().getConnectionDisplayName(),
+            connParams);
       } else if (ConnectionPropertyNames.API_KEY_SOURCE_OIDC_JWT.equals(source)) {
         injectOidcJwtCredentials(
             buildStartContext.getBuild(),
@@ -147,7 +152,19 @@ public class OctopusConnectionBuildStartProcessor implements BuildStartContextPr
       final SRunningBuild build,
       final SRunnerContext runner,
       final SProject project,
+      final String connectionName,
       final Map<String, String> connParams) {
+    // TeamCity still resolves the connector without its plugin, but nothing then issues the token.
+    if (!OidcPlugins.isOctopusOidcInstalled(extensionHolder)) {
+      failBuild(
+          build,
+          "octopusOidcPluginMissing",
+          "Octopus connection '"
+              + connectionName
+              + "' uses an OIDC token, but the teamcity-oidc-plugin is not installed or is disabled"
+              + " on this TeamCity server.");
+      return;
+    }
     final String oidcConnectionId =
         connParams.get(CONNECTION_KEYS.getOidcConnectionIdPropertyName());
     final Optional<OAuthConnectionDescriptor> oidcConnector =
@@ -177,6 +194,25 @@ public class OctopusConnectionBuildStartProcessor implements BuildStartContextPr
     if (StringUtil.isEmptyOrSpaces(tokenVariable)) {
       tokenVariable = ConnectionPropertyNames.OIDC_DEFAULT_TOKEN_VARIABLE;
     }
+    final List<OidcFeatureWarningEvaluator.BuildFeature> oidcFeatures =
+        build.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE).stream()
+            .map(
+                descriptor ->
+                    OidcFeatureWarningEvaluator.BuildFeature.fromParameters(
+                        descriptor.getParameters()))
+            .collect(Collectors.toList());
+    if (OidcFeatureWarningEvaluator.noFeatureCanIssueToken(oidcConnectionId, oidcFeatures)) {
+      failBuild(
+          build,
+          "octopusOidcFeatureMissing",
+          "Octopus connection '"
+              + connectionName
+              + "' uses an OIDC token, but this build has no enabled OIDC Identity Token build"
+              + " feature for its OIDC connector '"
+              + oidcConnector.get().getConnectionDisplayName()
+              + "'.");
+      return;
+    }
     runner.addRunnerParameter(
         CONSTANTS.getApiKeySourceKey(), ConnectionPropertyNames.API_KEY_SOURCE_OIDC);
     runner.addRunnerParameter(CONSTANTS.getOidcServiceAccountIdKey(), audience.trim());
@@ -200,7 +236,7 @@ public class OctopusConnectionBuildStartProcessor implements BuildStartContextPr
     final String connectionDescription =
         "Octopus connection '" + connectionName + "' uses a TeamCity OIDC token, but ";
     // Without the plugin nothing supplies the token parameter, even if feature descriptors remain.
-    if (!OidcJwtPlugin.isInstalled(extensionHolder)) {
+    if (!OidcPlugins.isJetBrainsOidcJwtInstalled(extensionHolder)) {
       failBuild(
           build,
           "octopusOidcJwtPluginMissing",

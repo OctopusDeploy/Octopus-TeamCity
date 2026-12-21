@@ -10,7 +10,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.withSettings;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -20,8 +19,6 @@ import java.util.Map;
 import java.util.Optional;
 
 import jetbrains.buildServer.BuildProblemData;
-import jetbrains.buildServer.ExtensionHolder;
-import jetbrains.buildServer.serverSide.BuildFeature;
 import jetbrains.buildServer.serverSide.BuildStartContext;
 import jetbrains.buildServer.serverSide.SBuildFeatureDescriptor;
 import jetbrains.buildServer.serverSide.SBuildType;
@@ -41,7 +38,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class OctopusConnectionBuildStartProcessorTest {
   private static final OctopusConstants CONSTANTS = new OctopusConstants();
 
-  @Mock private ExtensionHolder extensionHolder;
   @Mock private OctopusConnectionsManager connectionsManager;
   @Mock private BuildStartContext buildStartContext;
   @Mock private SRunnerContext runnerContext;
@@ -53,19 +49,40 @@ class OctopusConnectionBuildStartProcessorTest {
 
   @BeforeEach
   void setUp() {
-    processor = new OctopusConnectionBuildStartProcessor(extensionHolder, connectionsManager);
+    processor =
+        processorWithBuildFeatures(
+            ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE,
+            ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE);
     lenient().when(buildStartContext.getBuild()).thenReturn(build);
     lenient().when(build.getBuildType()).thenReturn(buildType);
     lenient().when(buildType.getProject()).thenReturn(project);
     // doReturn bypasses the wildcard Collection<? extends SRunnerContext> type mismatch
     doReturn(Collections.singleton(runnerContext)).when(buildStartContext).getRunnerContexts();
     lenient().when(runnerContext.getType()).thenReturn(OctopusConstants.CREATE_RELEASE_RUNNER_TYPE);
-    final BuildFeature jetBrainsOidcFeature = mock(BuildFeature.class, withSettings().lenient());
-    when(jetBrainsOidcFeature.getType())
-        .thenReturn(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE);
+    givenEnabledOidcFeatures(oidcFeatureFor("OIDC_CONN_1"));
+  }
+
+  /** The enabled {@code oidc-plugin} features the build sees; TeamCity omits disabled ones. */
+  private void givenEnabledOidcFeatures(final SBuildFeatureDescriptor... features) {
     lenient()
-        .when(extensionHolder.getExtensions(BuildFeature.class))
-        .thenReturn(Collections.singletonList(jetBrainsOidcFeature));
+        .doReturn(Arrays.asList(features))
+        .when(build)
+        .getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE);
+  }
+
+  private SBuildFeatureDescriptor oidcFeatureFor(final String oidcConnectorId) {
+    final SBuildFeatureDescriptor feature = mock(SBuildFeatureDescriptor.class);
+    final Map<String, String> params = new HashMap<>();
+    params.put(ConnectionPropertyNames.OIDC_BUILD_FEATURE_CONNECTION_ID_PARAM, oidcConnectorId);
+    lenient().when(feature.getParameters()).thenReturn(params);
+    return feature;
+  }
+
+  /** A processor on a server whose plugins register only these build feature types. */
+  private OctopusConnectionBuildStartProcessor processorWithBuildFeatures(
+      final String... buildFeatureTypes) {
+    return new OctopusConnectionBuildStartProcessor(
+        OidcPluginInstallation.extensionHolderWith(buildFeatureTypes), connectionsManager);
   }
 
   /**
@@ -392,6 +409,84 @@ class OctopusConnectionBuildStartProcessorTest {
     verify(build).addBuildProblem(any(BuildProblemData.class));
   }
 
+  private void givenOidcConnectionThroughConnector(final String connectorName) {
+    final Map<String, String> properties = new HashMap<>();
+    properties.put(CONSTANTS.getConnectionIdKey(), "CONN_OIDC");
+    when(runnerContext.getParameters()).thenReturn(properties);
+    final OAuthConnectionDescriptor oidcOctopusConn = oidcOctopusConnectionWith("OIDC_CONN_1");
+    lenient().when(oidcOctopusConn.getConnectionDisplayName()).thenReturn("Octopus Prod");
+    final OAuthConnectionDescriptor oidcConnector = oidcConnectorWith("Spaces-SA-123", "my.jwt");
+    lenient().when(oidcConnector.getConnectionDisplayName()).thenReturn(connectorName);
+    when(connectionsManager.resolve(project, "CONN_OIDC")).thenReturn(Optional.of(oidcOctopusConn));
+    when(connectionsManager.resolve(project, "OIDC_CONN_1")).thenReturn(Optional.of(oidcConnector));
+  }
+
+  private void verifyNoOidcCredentialsInjected() {
+    verify(runnerContext, never())
+        .addRunnerParameter(eq(CONSTANTS.getOidcIdTokenKey()), anyString());
+    verify(runnerContext, never())
+        .addRunnerParameter(eq(CONSTANTS.getApiKeySourceKey()), anyString());
+  }
+
+  @Test
+  void oidcSourceWithNoFeatureFailsTheBuild() {
+    givenOidcConnectionThroughConnector("Prod connector");
+    givenEnabledOidcFeatures();
+
+    processor.updateParameters(buildStartContext);
+
+    verifyBuildProblem(
+        "octopusOidcFeatureMissing",
+        "Octopus connection 'Octopus Prod' uses an OIDC token, but this build has no enabled OIDC"
+            + " Identity Token build feature for its OIDC connector 'Prod connector'.");
+    verifyNoOidcCredentialsInjected();
+  }
+
+  @Test
+  void oidcSourceWithOnlyAnotherConnectorsFeatureFailsTheBuild() {
+    givenOidcConnectionThroughConnector("Prod connector");
+    givenEnabledOidcFeatures(oidcFeatureFor("OTHER_CONNECTOR"));
+
+    processor.updateParameters(buildStartContext);
+
+    verify(build)
+        .addBuildProblem(
+            argThat(
+                (BuildProblemData problem) ->
+                    "octopusOidcFeatureMissing".equals(problem.getIdentity())));
+    verifyNoOidcCredentialsInjected();
+  }
+
+  @Test
+  void oidcSourceWithAnInlineFeatureInjectsTheTokenReference() {
+    givenOidcConnectionThroughConnector("Prod connector");
+    givenEnabledOidcFeatures(oidcFeatureFor(""));
+
+    processor.updateParameters(buildStartContext);
+
+    verify(runnerContext).addRunnerParameter(CONSTANTS.getOidcIdTokenKey(), "%my.jwt%");
+    verify(build, never()).addBuildProblem(any(BuildProblemData.class));
+  }
+
+  @Test
+  void oidcSourceFailsTheBuildAsPluginMissingWhenThePluginIsNotInstalled() {
+    final Map<String, String> properties = new HashMap<>();
+    properties.put(CONSTANTS.getConnectionIdKey(), "CONN_OIDC");
+    when(runnerContext.getParameters()).thenReturn(properties);
+    final OAuthConnectionDescriptor oidcOctopusConn = oidcOctopusConnectionWith("OIDC_CONN_1");
+    when(oidcOctopusConn.getConnectionDisplayName()).thenReturn("Octopus Prod");
+    when(connectionsManager.resolve(project, "CONN_OIDC")).thenReturn(Optional.of(oidcOctopusConn));
+    processor = processorWithBuildFeatures(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE);
+
+    processor.updateParameters(buildStartContext);
+
+    verifyBuildProblem(
+        "octopusOidcPluginMissing",
+        "Octopus connection 'Octopus Prod' uses an OIDC token, but the teamcity-oidc-plugin is not"
+            + " installed or is disabled on this TeamCity server.");
+    verifyNoOidcCredentialsInjected();
+  }
+
   private OAuthConnectionDescriptor oidcJwtConnectionWith(final String serviceAccountId) {
     final OAuthConnectionDescriptor descriptor = mock(OAuthConnectionDescriptor.class);
     final Map<String, String> params = new HashMap<>();
@@ -510,7 +605,7 @@ class OctopusConnectionBuildStartProcessorTest {
   @Test
   void oidcJwtSourceFailsTheBuildAsPluginMissingWhenThePluginIsNotInstalled() {
     givenOidcJwtConnection("ACCOUNT", oidcJwtFeatureWith("ACCOUNT", "env.MY_TOKEN"));
-    when(extensionHolder.getExtensions(BuildFeature.class)).thenReturn(Collections.emptyList());
+    processor = processorWithBuildFeatures(ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE);
 
     processor.updateParameters(buildStartContext);
 

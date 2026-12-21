@@ -40,12 +40,12 @@ class OctopusConnectionUiDataTest {
   void setUp() {
     // Constructing the bean captures the collaborators into the class's static fields.
     new OctopusConnectionUiData(connectionsManager, projectManager, pluginDescriptor);
-    OidcJwtPluginInstallation.markInstalled();
+    OidcPluginInstallation.markInstalled();
   }
 
   @AfterEach
   void tearDown() {
-    OidcJwtPluginInstallation.forget();
+    OidcPluginInstallation.forget();
   }
 
   private OAuthConnectionDescriptor connection(
@@ -152,12 +152,17 @@ class OctopusConnectionUiDataTest {
   }
 
   private SBuildFeatureDescriptor oidcFeature(
-      final String connectionId, final String tokenVariableName) {
+      final SBuildType buildType,
+      final boolean enabled,
+      final String connectionId,
+      final String tokenVariableName) {
     final SBuildFeatureDescriptor feature = mock(SBuildFeatureDescriptor.class);
     final Map<String, String> params = new HashMap<>();
     params.put(ConnectionPropertyNames.OIDC_BUILD_FEATURE_CONNECTION_ID_PARAM, connectionId);
     params.put(ConnectionPropertyNames.OIDC_CONNECTOR_TOKEN_VARIABLE_NAME, tokenVariableName);
-    when(feature.getParameters()).thenReturn(params);
+    lenient().when(feature.getParameters()).thenReturn(params);
+    when(feature.getId()).thenReturn("OIDC_FEATURE_" + connectionId);
+    when(buildType.isEnabled("OIDC_FEATURE_" + connectionId)).thenReturn(enabled);
     return feature;
   }
 
@@ -192,7 +197,7 @@ class OctopusConnectionUiDataTest {
     final SBuildType buildType = mock(SBuildType.class);
     final SProject project = mock(SProject.class);
     when(buildType.getProject()).thenReturn(project);
-    final SBuildFeatureDescriptor feature = oidcFeature("CONNECTOR_1", "");
+    final SBuildFeatureDescriptor feature = oidcFeature(buildType, true, "CONNECTOR_1", "");
     when(buildType.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE))
         .thenReturn(Arrays.asList(feature));
     final OAuthConnectionDescriptor connector = connector("");
@@ -208,11 +213,43 @@ class OctopusConnectionUiDataTest {
   }
 
   @Test
+  void oidcConnectionIgnoresADisabledFeature() {
+    final SBuildType buildType = mock(SBuildType.class);
+    final SProject project = mock(SProject.class);
+    when(buildType.getProject()).thenReturn(project);
+    final SBuildFeatureDescriptor feature = oidcFeature(buildType, false, "CONNECTOR_1", "");
+    when(buildType.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE))
+        .thenReturn(Arrays.asList(feature));
+    final OAuthConnectionDescriptor descriptor = oidcConnection("OCT_1", "CONNECTOR_1");
+    when(connectionsManager.listAvailableConnections(user)).thenReturn(Arrays.asList(descriptor));
+
+    final Map<String, String> view =
+        OctopusConnectionUiData.availableConnections(user, buildType).get(0);
+
+    assertThat(view.get("oidcWarning")).isEqualTo("feature-missing");
+  }
+
+  @Test
+  void oidcConnectionWarnsPluginMissingWhenThePluginIsNotInstalled() {
+    OidcPluginInstallation.markInstalled(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE);
+    final SBuildType buildType = mock(SBuildType.class);
+    when(buildType.getProject()).thenReturn(mock(SProject.class));
+    final OAuthConnectionDescriptor descriptor = oidcConnection("OCT_1", "CONNECTOR_1");
+    when(connectionsManager.listAvailableConnections(user)).thenReturn(Arrays.asList(descriptor));
+
+    final Map<String, String> view =
+        OctopusConnectionUiData.availableConnections(user, buildType).get(0);
+
+    assertThat(view.get("oidcWarning")).isEqualTo("plugin-missing");
+  }
+
+  @Test
   void oidcConnectionWithMismatchedTokenVariableWarnsTokenMismatch() {
     final SBuildType buildType = mock(SBuildType.class);
     final SProject project = mock(SProject.class);
     when(buildType.getProject()).thenReturn(project);
-    final SBuildFeatureDescriptor feature = oidcFeature("CONNECTOR_1", "custom.var");
+    final SBuildFeatureDescriptor feature =
+        oidcFeature(buildType, true, "CONNECTOR_1", "custom.var");
     when(buildType.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE))
         .thenReturn(Arrays.asList(feature));
     final OAuthConnectionDescriptor connector = connector("");
@@ -333,7 +370,7 @@ class OctopusConnectionUiDataTest {
 
   @Test
   void anOidcJwtConnectionWarnsPluginMissingWhenThePluginIsNotInstalled() {
-    OidcJwtPluginInstallation.forget();
+    OidcPluginInstallation.markInstalled(ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE);
     final SBuildType buildType = mock(SBuildType.class);
     when(buildType.getProject()).thenReturn(mock(SProject.class));
     final SBuildFeatureDescriptor feature = mock(SBuildFeatureDescriptor.class);

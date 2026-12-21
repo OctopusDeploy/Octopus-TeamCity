@@ -18,19 +18,23 @@ package octopus.teamcity.server.connection;
 import jetbrains.buildServer.ExtensionHolder;
 
 /**
- * Tells the JSPs whether the JetBrains OIDC JWT plugin is installed. Follows the {@link
- * OctopusConnectionUiData} static-accessor pattern.
+ * Tells the JSPs which OIDC plugins are installed. Follows the {@link OctopusConnectionUiData}
+ * static-accessor pattern.
  */
-public class OidcJwtPluginUiData {
+public class OidcPluginsUiData {
   private static volatile ExtensionHolder extensionHolder;
 
   @SuppressWarnings(
       "StaticAssignmentInConstructor") // JSPs have no Spring context; capture statically.
-  public OidcJwtPluginUiData(final ExtensionHolder extensionHolder) {
-    OidcJwtPluginUiData.extensionHolder = extensionHolder;
+  public OidcPluginsUiData(final ExtensionHolder extensionHolder) {
+    OidcPluginsUiData.extensionHolder = extensionHolder;
   }
 
-  public static boolean isInstalled() {
-    return OidcJwtPlugin.isInstalled(extensionHolder);
+  public static boolean isOctopusOidcInstalled() {
+    return OidcPlugins.isOctopusOidcInstalled(extensionHolder);
+  }
+
+  public static boolean isJetBrainsOidcJwtInstalled() {
+    return OidcPlugins.isJetBrainsOidcJwtInstalled(extensionHolder);
   }
 }
