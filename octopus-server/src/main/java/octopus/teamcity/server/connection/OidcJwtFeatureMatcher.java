@@ -35,8 +35,8 @@ public final class OidcJwtFeatureMatcher {
 
   /**
    * The result of matching; {@link #attributeValue()} is the DOM data-attribute form. {@link
-   * #match} never returns {@code PLUGIN_MISSING}: callers report it when {@link OidcJwtPlugin}
-   * finds no plugin, before matching.
+   * #match} never returns {@code PLUGIN_MISSING}: callers report it when {@link OidcPlugins} finds
+   * no plugin, before matching.
    */
   public enum Outcome {
     MATCHED("none"),

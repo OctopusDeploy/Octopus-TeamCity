@@ -38,6 +38,11 @@
       Reuse a connection defined under
       <a href="${editConnectionUrl}" target="_blank">Project Settings &raquo; Connections</a>.
     </span>
+    <span class="octopusOidcWarning octopusOidcPluginMissing error smallNote" style="display:none;">
+      This connection authenticates using OIDC, but the teamcity-oidc-plugin is not installed or is
+      disabled on this TeamCity server. Builds that use this connection fail until the plugin is
+      installed and enabled.
+    </span>
     <span class="octopusOidcWarning octopusOidcFeatureMissing error smallNote" style="display:none;">
       This connection authenticates using OIDC, but this build configuration has no OIDC Identity
       Token build feature referencing its connector. Add one on the
@@ -121,6 +126,7 @@
     function updateOctopusOidcWarning() {
       const select = document.getElementById("octopusConnectionId");
       if (!select) return;
+      const pluginMissingEl = document.querySelector(".octopusOidcPluginMissing");
       const missingEl = document.querySelector(".octopusOidcFeatureMissing");
       const mismatchEl = document.querySelector(".octopusOidcTokenMismatch");
       const jwtPluginMissingEl = document.querySelector(".octopusOidcJwtPluginMissing");
@@ -136,6 +142,9 @@
           expectedVar = meta.getAttribute("data-conn-oidc-expected-var") || "";
           serviceAccountId = meta.getAttribute("data-conn-oidc-service-account") || "";
         }
+      }
+      if (pluginMissingEl) {
+        pluginMissingEl.style.display = warning === "plugin-missing" ? "" : "none";
       }
       if (missingEl) {
         missingEl.style.display = warning === "feature-missing" ? "" : "none";

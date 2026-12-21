@@ -40,12 +40,12 @@ class OctopusConnectionUiDataTest {
   void setUp() {
     // Constructing the bean captures the collaborators into the class's static fields.
     new OctopusConnectionUiData(connectionsManager, projectManager, pluginDescriptor);
-    OidcJwtPluginInstallation.markInstalled();
+    OidcPluginInstallation.markInstalled();
   }
 
   @AfterEach
   void tearDown() {
-    OidcJwtPluginInstallation.forget();
+    OidcPluginInstallation.forget();
   }
 
   private OAuthConnectionDescriptor connection(
@@ -208,6 +208,20 @@ class OctopusConnectionUiDataTest {
   }
 
   @Test
+  void oidcConnectionWarnsPluginMissingWhenThePluginIsNotInstalled() {
+    OidcPluginInstallation.markInstalled(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE);
+    final SBuildType buildType = mock(SBuildType.class);
+    when(buildType.getProject()).thenReturn(mock(SProject.class));
+    final OAuthConnectionDescriptor descriptor = oidcConnection("OCT_1", "CONNECTOR_1");
+    when(connectionsManager.listAvailableConnections(user)).thenReturn(Arrays.asList(descriptor));
+
+    final Map<String, String> view =
+        OctopusConnectionUiData.availableConnections(user, buildType).get(0);
+
+    assertThat(view.get("oidcWarning")).isEqualTo("plugin-missing");
+  }
+
+  @Test
   void oidcConnectionWithMismatchedTokenVariableWarnsTokenMismatch() {
     final SBuildType buildType = mock(SBuildType.class);
     final SProject project = mock(SProject.class);
@@ -333,7 +347,7 @@ class OctopusConnectionUiDataTest {
 
   @Test
   void anOidcJwtConnectionWarnsPluginMissingWhenThePluginIsNotInstalled() {
-    OidcJwtPluginInstallation.forget();
+    OidcPluginInstallation.markInstalled(ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE);
     final SBuildType buildType = mock(SBuildType.class);
     when(buildType.getProject()).thenReturn(mock(SProject.class));
     final SBuildFeatureDescriptor feature = mock(SBuildFeatureDescriptor.class);

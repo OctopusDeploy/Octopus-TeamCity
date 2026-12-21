@@ -31,9 +31,14 @@ import octopus.teamcity.common.connection.ConnectionPropertyNames;
  */
 public final class OidcFeatureWarningEvaluator {
 
-  /** The warning to display; {@link #attributeValue()} is the DOM data-attribute form. */
+  /**
+   * The warning to display; {@link #attributeValue()} is the DOM data-attribute form. {@link
+   * #evaluate} never returns {@code PLUGIN_MISSING}: callers report it when {@link OidcPlugins}
+   * finds no plugin, before evaluating.
+   */
   public enum Warning {
     NONE("none"),
+    PLUGIN_MISSING("plugin-missing"),
     FEATURE_MISSING("feature-missing"),
     TOKEN_MISMATCH("token-mismatch");
 

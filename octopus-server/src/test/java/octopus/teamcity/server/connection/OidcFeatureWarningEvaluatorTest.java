@@ -92,6 +92,7 @@ class OidcFeatureWarningEvaluatorTest {
   @Test
   void warningAttributeValues() {
     assertThat(Warning.NONE.attributeValue()).isEqualTo("none");
+    assertThat(Warning.PLUGIN_MISSING.attributeValue()).isEqualTo("plugin-missing");
     assertThat(Warning.FEATURE_MISSING.attributeValue()).isEqualTo("feature-missing");
     assertThat(Warning.TOKEN_MISMATCH.attributeValue()).isEqualTo("token-mismatch");
   }

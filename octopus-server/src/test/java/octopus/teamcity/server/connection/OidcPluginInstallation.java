@@ -20,28 +20,43 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 import java.lang.reflect.Field;
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.List;
 
 import jetbrains.buildServer.ExtensionHolder;
 import jetbrains.buildServer.serverSide.BuildFeature;
 import octopus.teamcity.common.connection.ConnectionPropertyNames;
 
-/** Sets whether {@link OidcJwtPluginUiData#isInstalled()} reports the JetBrains plugin. */
-final class OidcJwtPluginInstallation {
-  private OidcJwtPluginInstallation() {}
+/** Sets which OIDC plugins {@link OidcPluginsUiData} reports as installed. */
+final class OidcPluginInstallation {
+  private OidcPluginInstallation() {}
 
+  /** Registers the build features of both the Octopus and the JetBrains OIDC plugins. */
   static void markInstalled() {
-    final BuildFeature feature = mock(BuildFeature.class, withSettings().lenient());
-    when(feature.getType()).thenReturn(ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE);
+    markInstalled(
+        ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE,
+        ConnectionPropertyNames.OIDC_JWT_BUILD_FEATURE_TYPE);
+  }
+
+  static void markInstalled(final String... buildFeatureTypes) {
+    new OidcPluginsUiData(extensionHolderWith(buildFeatureTypes));
+  }
+
+  static ExtensionHolder extensionHolderWith(final String... buildFeatureTypes) {
+    final List<BuildFeature> features = new ArrayList<>();
+    for (final String featureType : buildFeatureTypes) {
+      final BuildFeature feature = mock(BuildFeature.class, withSettings().lenient());
+      when(feature.getType()).thenReturn(featureType);
+      features.add(feature);
+    }
     final ExtensionHolder extensionHolder = mock(ExtensionHolder.class, withSettings().lenient());
-    when(extensionHolder.getExtensions(BuildFeature.class))
-        .thenReturn(Collections.singletonList(feature));
-    new OidcJwtPluginUiData(extensionHolder);
+    when(extensionHolder.getExtensions(BuildFeature.class)).thenReturn(features);
+    return extensionHolder;
   }
 
   static void forget() {
     try {
-      final Field field = OidcJwtPluginUiData.class.getDeclaredField("extensionHolder");
+      final Field field = OidcPluginsUiData.class.getDeclaredField("extensionHolder");
       field.setAccessible(true);
       field.set(null, null);
     } catch (final ReflectiveOperationException exception) {

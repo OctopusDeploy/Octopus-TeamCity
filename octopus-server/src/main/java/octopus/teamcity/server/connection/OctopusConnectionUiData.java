@@ -102,11 +102,13 @@ public class OctopusConnectionUiData {
             params.getOrDefault(CONNECTION_KEYS.getOidcConnectionIdPropertyName(), "");
         connectorTokenVariable = connectorTokenVariable(project, oidcConnectionId);
         warning =
-            OidcFeatureWarningEvaluator.evaluate(
-                apiKeySource,
-                oidcConnectionId,
-                connectorTokenVariable,
-                collectOidcFeatures(buildType));
+            OidcPluginsUiData.isOctopusOidcInstalled()
+                ? OidcFeatureWarningEvaluator.evaluate(
+                    apiKeySource,
+                    oidcConnectionId,
+                    connectorTokenVariable,
+                    collectOidcFeatures(buildType))
+                : OidcFeatureWarningEvaluator.Warning.PLUGIN_MISSING;
       }
       String warningValue = warning.attributeValue();
       String serviceAccountId = "";
@@ -132,7 +134,7 @@ public class OctopusConnectionUiData {
    * known at build start, and gets no warning here.
    */
   private static String oidcJwtWarning(final SBuildType buildType, final String serviceAccountId) {
-    if (!OidcJwtPluginUiData.isInstalled()) {
+    if (!OidcPluginsUiData.isJetBrainsOidcJwtInstalled()) {
       return OidcJwtFeatureMatcher.Outcome.PLUGIN_MISSING.attributeValue();
     }
     final List<Map<String, String>> featureParameters = new ArrayList<>();

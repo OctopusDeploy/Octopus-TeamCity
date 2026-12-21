@@ -3,7 +3,7 @@
 <%@ taglib prefix="l" tagdir="/WEB-INF/tags/layout" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ page import="octopus.teamcity.server.connection.OctopusOidcConnectorsUiData" %>
-<%@ page import="octopus.teamcity.server.connection.OidcJwtPluginUiData" %>
+<%@ page import="octopus.teamcity.server.connection.OidcPluginsUiData" %>
 
 <%--
   ~ Copyright (c) Octopus Deploy and contributors. All rights reserved.
@@ -24,7 +24,8 @@
 <c:set var="selectedApiKeySource" value="${empty propertiesBean.properties[keys.apiKeySourcePropertyName] ? 'key' : propertiesBean.properties[keys.apiKeySourcePropertyName]}"/>
 <%
   pageContext.setAttribute("oidcConnectors", OctopusOidcConnectorsUiData.availableConnectors(request));
-  pageContext.setAttribute("oidcJwtInstalled", OidcJwtPluginUiData.isInstalled());
+  pageContext.setAttribute("oidcInstalled", OidcPluginsUiData.isOctopusOidcInstalled());
+  pageContext.setAttribute("oidcJwtInstalled", OidcPluginsUiData.isJetBrainsOidcJwtInstalled());
 %>
 
 <tr>
@@ -49,7 +50,7 @@
     <props:selectProperty name="${keys.apiKeySourcePropertyName}" id="octopusApiKeySource" className="longField">
       <props:option value="key" selected="${selectedApiKeySource == 'key'}">Enter an API key</props:option>
       <props:option value="parameter" selected="${selectedApiKeySource == 'parameter'}">Reference a parameter</props:option>
-      <c:if test="${not empty oidcConnectors}">
+      <c:if test="${not empty oidcConnectors and (oidcInstalled or selectedApiKeySource == 'oidc')}">
         <props:option value="oidc" selected="${selectedApiKeySource == 'oidc'}">Use an OIDC token</props:option>
       </c:if>
       <c:if test="${oidcJwtInstalled or selectedApiKeySource == 'oidc-jwt'}">
