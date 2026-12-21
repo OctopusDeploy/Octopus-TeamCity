@@ -164,12 +164,10 @@ public class OctopusConnectionUiData {
     final List<OidcFeatureWarningEvaluator.BuildFeature> features = new ArrayList<>();
     for (final SBuildFeatureDescriptor descriptor :
         buildType.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE)) {
-      final Map<String, String> params = descriptor.getParameters();
-      features.add(
-          new OidcFeatureWarningEvaluator.BuildFeature(
-              params.getOrDefault(
-                  ConnectionPropertyNames.OIDC_BUILD_FEATURE_CONNECTION_ID_PARAM, ""),
-              params.getOrDefault(ConnectionPropertyNames.OIDC_CONNECTOR_TOKEN_VARIABLE_NAME, "")));
+      if (buildType.isEnabled(descriptor.getId())) {
+        features.add(
+            OidcFeatureWarningEvaluator.BuildFeature.fromParameters(descriptor.getParameters()));
+      }
     }
     return features;
   }

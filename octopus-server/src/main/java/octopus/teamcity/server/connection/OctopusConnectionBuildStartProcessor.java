@@ -194,6 +194,25 @@ public class OctopusConnectionBuildStartProcessor implements BuildStartContextPr
     if (StringUtil.isEmptyOrSpaces(tokenVariable)) {
       tokenVariable = ConnectionPropertyNames.OIDC_DEFAULT_TOKEN_VARIABLE;
     }
+    final List<OidcFeatureWarningEvaluator.BuildFeature> oidcFeatures =
+        build.getBuildFeaturesOfType(ConnectionPropertyNames.OIDC_BUILD_FEATURE_TYPE).stream()
+            .map(
+                descriptor ->
+                    OidcFeatureWarningEvaluator.BuildFeature.fromParameters(
+                        descriptor.getParameters()))
+            .collect(Collectors.toList());
+    if (OidcFeatureWarningEvaluator.noFeatureCanIssueToken(oidcConnectionId, oidcFeatures)) {
+      failBuild(
+          build,
+          "octopusOidcFeatureMissing",
+          "Octopus connection '"
+              + connectionName
+              + "' uses an OIDC token, but this build has no enabled OIDC Identity Token build"
+              + " feature for its OIDC connector '"
+              + oidcConnector.get().getConnectionDisplayName()
+              + "'.");
+      return;
+    }
     runner.addRunnerParameter(
         CONSTANTS.getApiKeySourceKey(), ConnectionPropertyNames.API_KEY_SOURCE_OIDC);
     runner.addRunnerParameter(CONSTANTS.getOidcServiceAccountIdKey(), audience.trim());

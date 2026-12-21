@@ -258,6 +258,25 @@ public final class TeamCityRest {
     return jsonField(resp.body(), "id");
   }
 
+  /**
+   * Adds the teamcity-oidc-plugin's OIDC Identity Token build feature, referencing the given OIDC
+   * connector; returns the generated feature id.
+   */
+  public String addOidcIdentityTokenFeature(final String buildTypeId, final String oidcConnectorId)
+      throws Exception {
+    final String json =
+        "{\"type\":\"oidc-plugin\",\"properties\":{\"property\":["
+            + createProp("connection_id", oidcConnectorId)
+            + "]}}";
+    final Http.Response resp =
+        send(
+            "POST",
+            "/httpAuth/app/rest/buildTypes/" + buildTypeId + "/features",
+            "application/json",
+            json);
+    return jsonField(resp.body(), "id");
+  }
+
   /** Disables a build feature, as unticking it on the Build Features page would. */
   public void disableBuildFeature(final String buildTypeId, final String featureId)
       throws Exception {

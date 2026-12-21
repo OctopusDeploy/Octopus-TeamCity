@@ -16,13 +16,15 @@
 package octopus.teamcity.server.connection;
 
 import java.util.List;
+import java.util.Map;
 
 import octopus.teamcity.common.connection.ConnectionPropertyNames;
 
 /**
- * Decides which advisory OIDC warning (if any) a step edit form should show for a selected
- * connection, from plain data. Kept free of TeamCity types so the branching logic is unit-tested in
- * isolation; {@link OctopusConnectionUiData} supplies the inputs.
+ * Decides, from plain data, which OIDC warning (if any) a step edit form shows for a selected
+ * connection, and whether build start fails for want of a token. Kept free of TeamCity types so the
+ * branching logic is unit-tested in isolation; {@link OctopusConnectionUiData} and {@link
+ * OctopusConnectionBuildStartProcessor} supply the inputs.
  *
  * <p>Supported OIDC setup: the Octopus connection references a connector, and an {@code
  * oidc-plugin} build feature references that same connector via {@code connection_id}. An inline
@@ -63,6 +65,12 @@ public final class OidcFeatureWarningEvaluator {
       this.tokenVariableName = tokenVariableName == null ? "" : tokenVariableName;
     }
 
+    public static BuildFeature fromParameters(final Map<String, String> featureParameters) {
+      return new BuildFeature(
+          featureParameters.get(ConnectionPropertyNames.OIDC_BUILD_FEATURE_CONNECTION_ID_PARAM),
+          featureParameters.get(ConnectionPropertyNames.OIDC_CONNECTOR_TOKEN_VARIABLE_NAME));
+    }
+
     public String getConnectionId() {
       return connectionId;
     }
@@ -99,6 +107,22 @@ public final class OidcFeatureWarningEvaluator {
     }
 
     return anyMatchingFeature ? Warning.TOKEN_MISMATCH : Warning.FEATURE_MISSING;
+  }
+
+  /**
+   * True when no feature references the connector and none is inline. An inline feature is not a
+   * supported setup, but it may still issue the token the build needs; build start does not fail a
+   * build configuration that has one.
+   */
+  public static boolean noFeatureCanIssueToken(
+      final String oidcConnectionId, final List<BuildFeature> oidcFeatures) {
+    for (final BuildFeature feature : oidcFeatures) {
+      if (isBlank(feature.getConnectionId())
+          || feature.getConnectionId().trim().equals(oidcConnectionId)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   public static String expectedTokenVariable(final String connectorTokenVariableName) {

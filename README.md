@@ -111,7 +111,9 @@ An Octopus connection can supply credentials four ways, chosen by the **API key 
   Octopus service account id; the token is taken from the connector's token variable (default `%jwt.token%`). 
   This option appears only when an OIDC connector exists in the project and the plugin is installed.
   If the plugin is later removed or disabled, builds that use the connection fail with a build problem
-  that says so, and the step form warns before that.
+  that says so, and the step form warns before that. Each build configuration that uses the
+  connection needs an enabled *OIDC Identity Token* build feature that references the connector; a
+  build without one fails at start with a build problem.
 - **Use a TeamCity OIDC token (JetBrains OIDC JWT plugin)** — Uses a token from the
   [JetBrains OIDC JWT plugin](https://github.com/JetBrains/teamcity-oidc-jwt). Requires TeamCity
   2025.11.1 or later. This option appears only when that plugin is installed. See
